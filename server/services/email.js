@@ -12,6 +12,7 @@
 
 const { Resend } = require('resend');
 const { query } = require('../db/connection');
+const { tenantReplyAddress, normalizeEmail } = require('./tenantReplyEmail');
 const { bookingInvoiceAttachment } = require('./bookingInvoices');
 const { reviewUrl } = require('./bookingReviews');
 
@@ -22,8 +23,8 @@ function getResend() {
     if (!key) return null;
     const client = new Resend(key);
     const providerSend = client.emails.send.bind(client.emails);
-    client.emails.send = async payload => {
-        const result = await providerSend(payload);
+    client.emails.send = async (payload, options) => {
+        const result = await providerSend(payload, options);
         if (result?.error) throw new Error(result.error.message || result.error.name || 'Email provider rejected the message.');
         return result?.data || result;
     };
@@ -63,15 +64,6 @@ function isPlatformAdminMailbox(email) {
     return !!candidate && !!platformAdminEmail && candidate === platformAdminEmail;
 }
 
-function getReplyEmail(tenant) {
-    const configuredReplyEmail = String(tenant?.branding?.replyEmail || '').trim().toLowerCase();
-    if (configuredReplyEmail && !isPlatformAdminMailbox(configuredReplyEmail)) {
-        return configuredReplyEmail;
-    }
-
-    return getDefaultNotificationEmail() || 'noreply@icssbookings.com';
-}
-
 function escapeHtml(value) {
     return String(value || '')
         .replace(/&/g, '&amp;')
@@ -90,7 +82,6 @@ function getBrand(tenant) {
         name:        b.businessName  || tenant?.name || 'ICSS Booking',
         primaryColor: b.primaryColor || '#D4AF37',
         logoUrl:     getEmailSafeAssetUrl(b.logoUrl),
-        replyEmail:  getReplyEmail(tenant),
         sendingDomain: b.sendingDomain || 'icssbookings.com',
         bookingUrl:  b.bookingUrl    || 'https://icssbookings.com'
     };
@@ -436,8 +427,8 @@ async function sendBookingConfirmation(booking, tenant) {
     await resend.emails.send({
         from:    getSenderAddress('appointments', brand),
         to:      customerEmail ? [customerEmail] : tenantRecipients,
-        cc:      customerEmail && tenantRecipients.length > 0 ? tenantRecipients : undefined,
-        replyTo: brand.replyEmail,
+        bcc:     customerEmail && tenantRecipients.length > 0 ? tenantRecipients : undefined,
+        replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
         subject: `Appointment Confirmed — ${brand.name}`,
         html: `
         <div style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:600px;margin:0 auto;border:1px solid #e8e8e8;">
@@ -512,8 +503,8 @@ async function sendBookingPendingReviewEmail(booking, tenant) {
     if (customerEmail) await resend.emails.send({
         from:    getSenderAddress('appointments', brand),
         to:      customerEmail ? [customerEmail] : tenantRecipients,
-        cc:      customerEmail && tenantRecipients.length > 0 ? tenantRecipients : undefined,
-        replyTo: brand.replyEmail,
+        bcc:     customerEmail && tenantRecipients.length > 0 ? tenantRecipients : undefined,
+        replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
         subject: `${isAfterHours ? 'After-hours Request' : 'Booking Received'} — ${pendingPayment ? 'Awaiting Payment' : 'Pending Review'} · ${brand.name}`,
         html: `
         <div style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:600px;margin:0 auto;border:1px solid #e8e8e8;">
@@ -540,7 +531,7 @@ async function sendBookingPendingReviewEmail(booking, tenant) {
         await resend.emails.send({
             from:    getSenderAddress('appointments', brand),
             to:      tenantRecipients,
-            replyTo: brand.replyEmail,
+            replyTo: normalizeEmail(customerEmail) || undefined,
             subject: `${isAfterHours ? 'After-hours Request Review Needed' : pendingPayment ? 'Booking Awaiting Payment' : 'Receipt Review Needed'} — ${brand.name}`,
             html: `
             <div style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:600px;margin:0 auto;border:1px solid #e8e8e8;">
@@ -596,8 +587,8 @@ async function sendBookingCancellationEmail(booking, reason, tenant) {
     await resend.emails.send({
         from:    getSenderAddress('appointments', brand),
         to:      customerEmail ? [customerEmail] : tenantRecipients,
-        cc:      customerEmail && tenantRecipients.length > 0 ? tenantRecipients : undefined,
-        replyTo: brand.replyEmail,
+        bcc:     customerEmail && tenantRecipients.length > 0 ? tenantRecipients : undefined,
+        replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
         subject: `Appointment Update — ${brand.name}`,
         html: `
         <div style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:600px;margin:0 auto;border:1px solid #e8e8e8;">
@@ -627,43 +618,51 @@ async function sendBookingCancellationEmail(booking, reason, tenant) {
 }
 
 // ── Booking Fulfilled ─────────────────────────────────────────────────────────
-async function sendBookingCompletedEmail(booking, tenant) {
+async function sendBookingCompletedEmail(booking, tenant, options) {
     const resend = getResend();
-    if (!resend || !booking?.email) return false;
+    if (!resend) throw new Error('Email delivery is unavailable because Resend is not configured.');
+    const recipient = String(booking?.email || '').trim();
+    if (!recipient) throw new Error('The booking has no client email address.');
     const brand = getBrand(tenant);
+    // The platform sends completion emails using the shared platform domain.
+    brand.sendingDomain = 'icssbookings.com';
     const service = await getBookingServiceDetails(booking);
     const firstName = escapeHtml((booking.name || '').split(' ')[0] || 'there');
     const displayDate = formatDate(booking.booking_date);
     const displayTime = formatTime(String(booking.booking_time || '').slice(0, 5));
 
-    const invoiceAttachment = await bookingInvoiceAttachment(booking, tenant);
+    const invoiceAttachment = await bookingInvoiceAttachment(booking, tenant).catch(err => {
+        console.warn('[Email] Completion invoice could not be attached:', err.message);
+        return null;
+    });
     const feedbackUrl = reviewUrl(booking, tenant);
-    await resend.emails.send({
+    const sent = await resend.emails.send({
         from: getSenderAddress('appointments', brand),
-        to: [booking.email],
-        replyTo: brand.replyEmail,
-        subject: `Appointment Completed — ${brand.name}`,
+        to: [recipient],
+        replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
+        subject: `Thank you for visiting ${brand.name}`,
+        text: `Thank you for choosing ${brand.name}. We'd love to hear about your visit.\n\nLeave a review: ${feedbackUrl}\n\nYour personal review link is valid for 180 days.`,
         html: `<div style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:600px;margin:0 auto;border:1px solid #e8e8e8;">
             ${headerHtml(brand)}
             <div style="padding:40px 36px;background:#fff;">
                 <p style="font-size:15px;">Dear ${firstName},</p>
                 <h2 style="margin:0 0 12px;">Your appointment is complete</h2>
-                <p style="font-size:15px;line-height:1.7;">${escapeHtml(brand.name)} has marked your booking as fulfilled. Thank you for choosing us.</p>
+                <p style="font-size:15px;line-height:1.7;">Thank you for choosing ${escapeHtml(brand.name)}. We’d love to hear about your visit.</p>
                 <div style="background:#f9f9f9;border-left:4px solid ${brand.primaryColor};padding:18px 22px;margin:24px 0;">
                     ${service.name ? `<p style="margin:6px 0;"><strong>Service:</strong> ${escapeHtml(service.name)}</p>` : ''}
                     <p style="margin:6px 0;"><strong>Date:</strong> ${escapeHtml(displayDate)}</p>
                     <p style="margin:6px 0;"><strong>Time:</strong> ${escapeHtml(displayTime)}</p>
                 </div>
-                <p>Your updated invoice is attached. How was your experience?</p>
+                ${invoiceAttachment ? '<p>Your updated invoice is attached.</p>' : ''}
                 <p><a href="${escapeHtml(feedbackUrl)}" style="display:inline-block;padding:12px 18px;background:${brand.primaryColor};color:#ffffff;text-decoration:none;border-radius:6px;">Rate your visit and leave a review</a></p>
                 <p style="font-size:12px;color:#555;">Your rating and comment will be public with your first name and last initial. Keep this personal review link private. It is valid for 180 days.</p>
                 <p style="font-size:14px;color:#555;line-height:1.7;">If anything about this booking needs attention, reply to this email and the business will assist you.</p>
             </div>${footerHtml(brand)}
         </div>`,
-        attachments: [invoiceAttachment]
-    });
-    console.log(`[Email] Booking completion sent to ${booking.email}`);
-    return true;
+        attachments: invoiceAttachment ? [invoiceAttachment] : []
+    }, options);
+    console.log(`[Email] Booking completion accepted for booking ${booking.id}`);
+    return sent;
 }
 
 // ── Order Confirmation ─────────────────────────────────────────────────────────
@@ -696,8 +695,8 @@ async function sendOrderConfirmation(order, items, tenant) {
     await resend.emails.send({
         from:    getSenderAddress('orders', brand),
         to:      [order.customer_email],
-        cc:      tenantRecipients.length > 0 ? tenantRecipients : undefined,
-        replyTo: brand.replyEmail,
+        bcc:     tenantRecipients.length > 0 ? tenantRecipients : undefined,
+        replyTo: await tenantReplyAddress(query, order.tenant_id || tenant?.id),
         subject: `Order Confirmation — ${brand.name}`,
         html: `
         <div style="font-family:Arial,sans-serif;color:#1a1a1a;max-width:600px;margin:0 auto;border:1px solid #e8e8e8;">
@@ -722,7 +721,7 @@ async function sendDesignInquiryEmail(data, tenant) {
     if (!resend) return;
 
     const brand       = getBrand(tenant);
-    const adminEmail  = brand.replyEmail;
+    const adminEmail  = await tenantReplyAddress(query, tenant?.id) || getDefaultNotificationEmail();
     const attachments = [];
 
     if (data.photoBase64) {
@@ -1133,8 +1132,8 @@ async function sendBookingRescheduledEmail(booking, change, tenant) {
     await resend.emails.send({
         from: getSenderAddress('appointments', brand),
         to,
-        cc: notifyClient && tenantRecipients.length ? tenantRecipients : undefined,
-        replyTo: brand.replyEmail,
+        bcc: notifyClient && tenantRecipients.length ? tenantRecipients : undefined,
+        replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
         subject: `Appointment Rescheduled — ${brand.name}`,
         html: emailShell(brand, `
                 <p style="font-size:15px;">Hi ${firstName},</p>
@@ -1167,7 +1166,7 @@ async function sendRescheduleRequestEmails(booking, request, tenant) {
         await resend.emails.send({
             from: getSenderAddress('appointments', brand),
             to: tenantRecipients,
-            replyTo: customerEmail || undefined,
+            replyTo: normalizeEmail(customerEmail) || undefined,
             subject: `Reschedule request from ${booking.name} — ${brand.name}`,
             html: emailShell(brand, `
                 <p style="font-size:15px;line-height:1.7;"><strong>${escapeHtml(booking.name)}</strong> would like to move their appointment.</p>
@@ -1183,7 +1182,7 @@ async function sendRescheduleRequestEmails(booking, request, tenant) {
         await resend.emails.send({
             from: getSenderAddress('appointments', brand),
             to: [customerEmail],
-            replyTo: brand.replyEmail,
+            replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
             subject: `We received your reschedule request — ${brand.name}`,
             html: emailShell(brand, `
                 <p style="font-size:15px;">Hi ${escapeHtml((booking.name || '').split(' ')[0] || 'there')},</p>
@@ -1201,7 +1200,7 @@ async function sendRescheduleDeclinedEmail(booking, request, note, tenant) {
     await resend.emails.send({
         from: getSenderAddress('appointments', brand),
         to: [customerEmail],
-        replyTo: brand.replyEmail,
+        replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
         subject: `About your reschedule request — ${brand.name}`,
         html: emailShell(brand, `
                 <p style="font-size:15px;">Hi ${escapeHtml((booking.name || '').split(' ')[0] || 'there')},</p>
@@ -1223,7 +1222,7 @@ async function sendClientCancellationEmails(booking, reason, tenant) {
         await resend.emails.send({
             from: getSenderAddress('appointments', brand),
             to: [customerEmail],
-            replyTo: brand.replyEmail,
+            replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
             subject: `Appointment Cancelled — ${brand.name}`,
             html: emailShell(brand, `
                 <p style="font-size:15px;">Hi ${escapeHtml((booking.name || '').split(' ')[0] || 'there')},</p>
@@ -1237,7 +1236,7 @@ async function sendClientCancellationEmails(booking, reason, tenant) {
         await resend.emails.send({
             from: getSenderAddress('appointments', brand),
             to: tenantRecipients,
-            replyTo: customerEmail || undefined,
+            replyTo: normalizeEmail(customerEmail) || undefined,
             subject: `${booking.name} cancelled — ${when}`,
             html: emailShell(brand, `
                 <p style="font-size:15px;line-height:1.7;"><strong>${escapeHtml(booking.name)}</strong> cancelled their appointment on <strong>${when}</strong>. The time slot is open again.</p>
@@ -1410,10 +1409,189 @@ async function sendShopOrderTeamNotice(order, tenant, { subject, message }) {
     });
 }
 
+// Consultation emails use presentation tables and inline styles for email clients.
+function consultationEmailButton({ label, url }, primary = true) {
+    const background = primary ? '#5b39bd' : '#f5f1fe';
+    const color = primary ? '#ffffff' : '#47268e';
+    return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 12px;">
+        <tr><td bgcolor="${background}" style="background-color:${background};border-radius:10px;">
+            <a href="${escapeHtml(url)}" style="display:inline-block;padding:13px 19px;color:${color};background-color:${background};font:700 15px/22px Arial,sans-serif;text-decoration:none;border-radius:10px;mso-padding-alt:0;">
+                <!--[if mso]><i style="mso-font-width:150%;mso-text-raise:24pt;">&emsp;</i><![endif]-->
+                <span style="mso-text-raise:12pt;">${escapeHtml(label)}</span>
+                <!--[if mso]><i style="mso-font-width:150%;">&emsp;&#8203;</i><![endif]-->
+            </a>
+        </td></tr>
+    </table>`;
+}
+
+function consultationEmailDetails(booking, label, person) {
+    const when = new Date(booking.starts_at);
+    const date = new Intl.DateTimeFormat('en-JM', { dateStyle: 'full', timeZone: 'America/Jamaica' }).format(when);
+    const time = new Intl.DateTimeFormat('en-JM', { timeStyle: 'short', timeZone: 'America/Jamaica' }).format(when);
+    const rows = [[label, person], ['Topic', booking.topic], ['Date', date], ['Time', `${time} · Jamaica time`]];
+    return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:4px 0 24px;">
+        <tr><td bgcolor="#f6f3fd" style="background-color:#f6f3fd;padding:6px 18px;border:1px solid #e9e0f8;border-radius:14px;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;">
+                ${rows.map(([key, value], index) => {
+                    const line = index ? 'border-top:1px solid #e8e0f4;' : '';
+                    return `<tr>
+                        <td width="72" valign="top" style="padding:11px 12px 11px 0;${line}font:700 13px/20px Arial,sans-serif;color:#635477;">${escapeHtml(key)}</td>
+                        <td valign="top" style="padding:11px 0;${line}font:600 15px/20px Arial,sans-serif;color:#271b3f;word-break:break-word;">${escapeHtml(value)}</td>
+                    </tr>`;
+                }).join('')}
+            </table>
+        </td></tr>
+    </table>`;
+}
+
+function consultationEmailLayout({ origin, heading, context, preheader, paragraphs, details = '', action, secondaryAction }) {
+    const paragraphHtml = paragraphs.filter(Boolean).map(value =>
+        `<p style="margin:0 0 17px;font:16px/25px Arial,sans-serif;color:#392f4b;word-break:break-word;">${escapeHtml(value).replace(/\r\n|\r|\n/g, '<br>')}</p>`
+    ).join('');
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+<title>${escapeHtml(heading)}</title>
+<style>
+    @media only screen and (max-width:480px) {
+        .email-outer { padding:12px 8px !important; }
+        .email-panel { padding-left:20px !important; padding-right:20px !important; }
+        .email-title { font-size:27px !important; line-height:33px !important; }
+    }
+</style>
+</head>
+<body style="margin:0;padding:0;background-color:#efedf6;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${escapeHtml(preheader)}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#efedf6" style="width:100%;background-color:#efedf6;">
+    <tr><td class="email-outer" align="center" style="padding:28px 12px;">
+        <!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;">
+            <tr><td class="email-panel" bgcolor="#23163f" style="background-color:#23163f;padding:26px 34px 30px;border-radius:17px 17px 0 0;background-image:linear-gradient(120deg,#201632,#392060);">
+                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                    <tr>
+                        <td style="padding:0 12px 0 0;"><img src="${escapeHtml(origin)}/favicon.png" width="38" height="38" alt="" style="display:block;width:38px;height:38px;border:0;"></td>
+                        <td style="font:700 17px/22px Arial,sans-serif;color:#ffffff;">ICSS Bookings</td>
+                    </tr>
+                </table>
+                <p style="margin:23px 0 7px;color:#e3d0ff;font:700 12px/18px Arial,sans-serif;letter-spacing:1.3px;text-transform:uppercase;">${escapeHtml(context)}</p>
+                <h1 class="email-title" style="margin:0;color:#ffffff;font:700 32px/38px Arial,sans-serif;letter-spacing:-.6px;">${escapeHtml(heading)}</h1>
+            </td></tr>
+            <tr><td class="email-panel" bgcolor="#ffffff" style="background-color:#ffffff;padding:26px 34px 28px;border-right:1px solid #e5dfee;border-left:1px solid #e5dfee;">
+                ${paragraphHtml}
+                ${details}
+                ${action ? consultationEmailButton(action) : ''}
+                ${secondaryAction ? consultationEmailButton(secondaryAction, !action) : ''}
+            </td></tr>
+            <tr><td class="email-panel" bgcolor="#f9f7fd" style="background-color:#f9f7fd;padding:17px 34px;border:1px solid #e5dfee;border-radius:0 0 17px 17px;">
+                <p style="margin:0;font:13px/20px Arial,sans-serif;color:#635477;"><a href="${escapeHtml(origin)}" style="color:#47268e;font-weight:bold;text-decoration:none;">ICSS Bookings</a> by iCreate Solutions &amp; Services</p>
+            </td></tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+</table>
+</body>
+</html>`;
+}
+
+async function sendConsultationRequestEmail(booking, recipient, idempotencyKey) {
+    const resend = getResend();
+    if (!resend) throw new Error('Consultation email delivery is unavailable.');
+    const { consultationHostName } = require('./consultations');
+    const origin = require('./whatsappConnection').publicOrigin();
+    const reviewUrl = `${origin}/platform?consultation=${booking.id}`;
+    const when = new Intl.DateTimeFormat('en-JM', {
+        dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Jamaica'
+    }).format(new Date(booking.starts_at)) + ' Jamaica time';
+    const host = consultationHostName(booking);
+    const summary = `${booking.client_name} requested ${booking.topic} with ${host}.`;
+    const nextStep = 'Open the request to create a Google Meet link and confirm the consultation.';
+    return resend.emails.send({
+        from: 'ICSS Bookings <appointments@icssbookings.com>',
+        to: [recipient],
+        subject: 'Consultation request awaiting confirmation | ICSS Bookings',
+        text: [summary, when, nextStep, reviewUrl].join('\n\n'),
+        html: consultationEmailLayout({
+            origin, heading: 'New consultation request', context: 'Awaiting your confirmation',
+            preheader: summary, paragraphs: [`${booking.client_name} requested a consultation with ${host}.`, nextStep],
+            details: consultationEmailDetails(booking, 'Client', booking.client_name),
+            action: { label: 'Review request and set up Google Meet', url: reviewUrl }
+        })
+    }, { idempotencyKey });
+}
+
+async function sendConsultationEmail(booking, idempotencyKey, action) {
+    const resend = getResend();
+    if (!resend) throw new Error('Consultation email delivery is unavailable.');
+    const { consultationHostName, manageToken, DURATION } = require('./consultations');
+    const host = consultationHostName(booking);
+    const date = new Intl.DateTimeFormat('en-JM', {
+        dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Jamaica'
+    }).format(new Date(booking.starts_at));
+    const origin = require('./whatsappConnection').publicOrigin();
+    const manage = `${origin}/consultation/manage#${manageToken(booking.id)}`;
+    const cancelled = booking.status === 'cancelled';
+    const rescheduled = action === 'reschedule' || (!action && booking.version > 1);
+    const heading = cancelled ? 'Your consultation has been cancelled'
+        : rescheduled ? 'Your consultation has been updated' : 'Your consultation is confirmed';
+    const nextStep = booking.meeting_url ? 'Join your consultation using the meeting link below.'
+        : 'The ICSS Bookings team will email you the joining details.';
+    const summary = `${booking.topic} with ${host} · ${date} Jamaica time · ${DURATION} minutes`;
+    return resend.emails.send({
+        from: 'ICSS Bookings <appointments@icssbookings.com>',
+        replyTo: getDefaultNotificationEmail(),
+        to: [booking.email],
+        subject: `${heading} | ICSS Bookings`,
+        text: [`Hi ${booking.client_name},`, heading, summary, cancelled ? '' : nextStep,
+            cancelled ? '' : booking.meeting_url, cancelled ? '' : `Manage your consultation: ${manage}`].filter(Boolean).join('\n\n'),
+        html: consultationEmailLayout({
+            origin, heading, context: cancelled || rescheduled ? 'Consultation update' : 'Online consultation',
+            preheader: cancelled ? `The consultation on ${date} has been cancelled.` : `${date} Jamaica time · ${DURATION} minutes with ${host}.`,
+            paragraphs: [`Hi ${booking.client_name},`, cancelled ? 'The appointment below has been cancelled.' : nextStep],
+            details: consultationEmailDetails(booking, 'With', host),
+            action: !cancelled && booking.meeting_url ? { label: 'Join on Google Meet', url: booking.meeting_url } : null,
+            secondaryAction: !cancelled ? { label: 'Manage your consultation', url: manage } : null
+        })
+    }, { idempotencyKey });
+}
+
+async function sendConsultationFollowUpEmail(recipient, draft, idempotencyKey) {
+    const resend = getResend();
+    if (!resend) throw new Error('Consultation email delivery is unavailable.');
+    const origin = require('./whatsappConnection').publicOrigin();
+    return resend.emails.send({
+        from: 'ICSS Bookings <appointments@icssbookings.com>',
+        replyTo: getDefaultNotificationEmail(),
+        to: [recipient],
+        subject: draft.subject,
+        text: draft.paragraphs.join('\n\n'),
+        html: consultationEmailLayout({
+            origin, heading: draft.subject, context: 'Consultation follow-up',
+            preheader: draft.paragraphs[1], paragraphs: draft.paragraphs
+        })
+    }, { idempotencyKey });
+}
+
+async function sendNewsletterEmail({ brand, email, subject, html, text, headers, idempotencyKey }) {
+    const resend = getResend();
+    if (!resend) throw new Error('Newsletter email delivery is unavailable.');
+    const sender = brand.name.replace(/[<>"(),;:\\@\r\n]/g, '').trim() || 'ICSS Newsletters';
+    return resend.emails.send({
+        from: `${sender} <appointments@icssbookings.com>`,
+        to: [email], subject, html, text, headers,
+        ...(brand.replyTo ? { replyTo: brand.replyTo } : {})
+    }, { idempotencyKey });
+}
+
 module.exports = {
     sendShopOrderPlacedEmails,
     sendShopOrderStatusEmail,
     sendShopOrderTeamNotice,
+    sendNewsletterEmail,
+    sendConsultationEmail,
+    sendConsultationRequestEmail,
+    sendConsultationFollowUpEmail,
     getSupportContactEmail,
     sendBookingRescheduledEmail,
     sendRescheduleRequestEmails,

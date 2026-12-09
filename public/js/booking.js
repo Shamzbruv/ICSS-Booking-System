@@ -19,13 +19,17 @@ const state = {
     selectedDate:  null,
     selectedTime:  null,
     selectedLabel: null,
-    branding:      null
+    branding:      null,
+    whatsappTermsVersion: null
 };
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('fieldPhone').addEventListener('input', () => {
+        document.getElementById('fieldWhatsappOptIn').checked = false;
+    });
     checkGreetingModal();
     await loadTenantBranding();
     renderCalendar();
@@ -63,6 +67,14 @@ async function loadTenantBranding() {
         if (!res.ok) return;
         const data = await res.json();
         const b    = data.branding || {};
+        state.whatsappTermsVersion = data.whatsapp_available === true ? data.whatsapp_terms_version : null;
+        document.getElementById('whatsappConsent').hidden = !state.whatsappTermsVersion;
+        document.getElementById('fieldWhatsappOptIn').disabled = !state.whatsappTermsVersion;
+
+        const medical = data.themeKey === 'health';
+        document.getElementById('medicalBookingPrivacy').hidden = !medical;
+        document.getElementById('bookingNotesField').hidden = medical;
+        document.getElementById('fieldNotes').disabled = medical;
 
         state.branding = b;
 
@@ -262,7 +274,8 @@ async function submitBooking(e) {
     const name  = document.getElementById('fieldName').value.trim();
     const email = document.getElementById('fieldEmail').value.trim();
     const phone = document.getElementById('fieldPhone').value.trim();
-    const notes = document.getElementById('fieldNotes').value.trim();
+    const notesField = document.getElementById('fieldNotes');
+    const notes = notesField.disabled ? '' : notesField.value.trim();
     const whatsappOptIn = document.getElementById('fieldWhatsappOptIn').checked;
 
     if (!name || !email || !phone) {
@@ -289,6 +302,7 @@ async function submitBooking(e) {
             headers: { 'Content-Type': 'application/json' },
             body:    JSON.stringify({
                 name, email, phone, notes, whatsapp_opt_in: whatsappOptIn, terms_accepted: true,
+                whatsapp_terms_version: whatsappOptIn ? state.whatsappTermsVersion : undefined,
                 date: state.selectedDate,
                 time: state.selectedTime
             })
@@ -303,10 +317,12 @@ async function submitBooking(e) {
         document.getElementById('confirmTime').textContent  = state.selectedLabel;
         document.getElementById('confirmName').textContent  = name;
         document.getElementById('confirmEmail').textContent = email;
-        document.getElementById('deliveryPrefix').textContent = whatsappOptIn
-            ? 'Your confirmation is being sent by email to '
-            : 'A confirmation email has been sent to ';
-        document.getElementById('deliverySuffix').textContent = whatsappOptIn ? ' and by WhatsApp.' : '.';
+        document.getElementById('deliveryPrefix').textContent = 'Booking updates will be emailed to ';
+        document.getElementById('deliverySuffix').textContent = '.';
+        document.getElementById('whatsappBookingStatus').textContent = data.booking?.whatsapp_status === 'pending'
+            ? 'WhatsApp updates requested for this booking.'
+            : data.booking?.whatsapp_status === 'unavailable'
+            ? 'WhatsApp updates are unavailable for this booking. Check your email for updates.' : '';
 
         goToStep(4);
     } catch (err) {

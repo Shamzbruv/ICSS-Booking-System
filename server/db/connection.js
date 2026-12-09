@@ -11,6 +11,12 @@
 require('dotenv').config();
 const { Pool } = require('pg');
 const { THEME_KEYS } = require('../services/siteConfig');
+const { migratePlatformAnnouncements } = require('./platformAnnouncements');
+const { migratePatientWorkspace } = require('./patientWorkspace');
+const { migrateServiceFollowups } = require('./serviceFollowups');
+const { migrateNewsletter } = require('./newsletterSchema');
+const { migrateSiteTemplates } = require('./siteTemplates');
+const { seedCareerStarters } = require('./careerStarters');
 
 let pool;
 
@@ -108,6 +114,7 @@ async function initDatabase() {
         client = await getPool().connect();
         console.log('🔗 Connected to PostgreSQL database.');
         await runMigrations(client);
+        await require('./consultations').migrateConsultations(client);
         await require('./maintenance').runDatabaseMaintenance(client);
         console.log('✅ Database schema up to date.');
     } catch (err) {
@@ -382,6 +389,8 @@ async function runMigrations(client) {
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS service_price NUMERIC(12,2)`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS service_currency TEXT`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_opt_in BOOLEAN DEFAULT false`);
+    await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_terms_accepted_at TIMESTAMPTZ`);
+    await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_terms_version TEXT`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS booking_source TEXT NOT NULL DEFAULT 'online'`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS created_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS terms_acceptance_method TEXT NOT NULL DEFAULT 'online'`);
@@ -760,6 +769,11 @@ async function runMigrations(client) {
         ('Universal Services', 'General / Universal', '/Template/universal_booking.html', '{"services": [{"name": "Consultation", "duration_minutes": 30, "price": 50}, {"name": "Professional Service", "duration_minutes": 60, "price": 120}]}'::jsonb)
         ON CONFLICT (name) DO NOTHING
     `);
+    await seedCareerStarters(client);
+    await migrateNewsletter(client);
+    await migrateServiceFollowups(client);
+    await migratePatientWorkspace(client);
+    await migratePlatformAnnouncements(client);
     // Theme previews now open the live website demo for that template.
     for (const [themeName, themeKey] of Object.entries(THEME_KEYS)) {
         await client.query(`UPDATE themes SET template_path = $1 WHERE name = $2 AND template_path IS DISTINCT FROM $1`, [`/demo/${themeKey}`, themeName]);
@@ -769,6 +783,7 @@ async function runMigrations(client) {
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS site_config JSONB DEFAULT NULL`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS site_draft JSONB DEFAULT NULL`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS site_published_at TIMESTAMPTZ`);
+    await migrateSiteTemplates(client);
     await client.query(`
         CREATE TABLE IF NOT EXISTS tenant_media (
             id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1034,6 +1049,53 @@ async function runMigrations(client) {
         )
     `);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_shop_order_events_order ON shop_order_events(order_id, created_at)`);
+    await client.query(`CREATE TABLE IF NOT EXISTS whatsapp_settings (id INTEGER PRIMARY KEY CHECK(id=1), config JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`);
+    await client.query(`CREATE TABLE IF NOT EXISTS whatsapp_preferences (tenant_id UUID PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE, enabled BOOLEAN DEFAULT true, providers JSONB DEFAULT '[]', reminders JSONB DEFAULT '[24,2]', updated_at TIMESTAMPTZ DEFAULT NOW())`);
+    await client.query(`CREATE TABLE IF NOT EXISTS whatsapp_events (id BIGSERIAL PRIMARY KEY, booking_id UUID NOT NULL REFERENCES bookings(id) ON DELETE CASCADE, kind TEXT NOT NULL, previous JSONB, version TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT NOW(), processed_at TIMESTAMPTZ, UNIQUE(booking_id,kind,version))`);
+    await client.query(`CREATE TABLE IF NOT EXISTS whatsapp_deliveries (id BIGSERIAL PRIMARY KEY, event_id BIGINT REFERENCES whatsapp_events(id), tenant_id UUID REFERENCES tenants(id) ON DELETE CASCADE, booking_id UUID REFERENCES bookings(id) ON DELETE CASCADE, recipient TEXT NOT NULL, template TEXT NOT NULL, variables JSONB NOT NULL, status TEXT NOT NULL DEFAULT 'pending', message_sid TEXT UNIQUE, error TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW(), UNIQUE(event_id,recipient,template))`);
+    await client.query(`ALTER TABLE whatsapp_events ADD COLUMN IF NOT EXISTS snapshot JSONB`);
+    await client.query(`ALTER TABLE whatsapp_preferences ADD COLUMN IF NOT EXISTS enabled_at TIMESTAMPTZ DEFAULT NOW()`);
+    await client.query(`CREATE TABLE IF NOT EXISTS whatsapp_optouts (phone TEXT PRIMARY KEY, created_at TIMESTAMPTZ DEFAULT NOW())`);
+    await client.query(`ALTER TABLE whatsapp_deliveries ADD COLUMN IF NOT EXISTS attempts INTEGER DEFAULT 0`);
+    await client.query(`ALTER TABLE whatsapp_deliveries ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMPTZ DEFAULT NOW()`);
+    await client.query(`ALTER TABLE whatsapp_preferences ADD COLUMN IF NOT EXISTS daily_limit INTEGER DEFAULT 100`);
+    // Enable existing businesses once; later explicit tenant opt-outs must survive restarts.
+    await client.query(`ALTER TABLE whatsapp_preferences ALTER COLUMN enabled SET DEFAULT true`);
+    await client.query(`CREATE TABLE IF NOT EXISTS whatsapp_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())`);
+    await client.query(`DO $$ BEGIN
+      INSERT INTO whatsapp_migrations(version) VALUES('tenant_defaults_v1') ON CONFLICT DO NOTHING;
+      IF FOUND THEN
+        UPDATE whatsapp_preferences SET enabled_at=CASE WHEN enabled THEN enabled_at ELSE NOW() END, enabled=true,updated_at=NOW();
+      END IF;
+    END $$`);
+    await client.query(`DO $$ BEGIN
+      INSERT INTO whatsapp_migrations(version) VALUES('platform_pause_2026_11_11') ON CONFLICT DO NOTHING;
+      IF FOUND THEN
+        UPDATE whatsapp_settings SET config=jsonb_set(config,'{enabled}','false'),updated_at=NOW() WHERE id=1;
+      END IF;
+    END $$`);
+    await client.query(`INSERT INTO whatsapp_preferences(tenant_id) SELECT id FROM tenants ON CONFLICT(tenant_id) DO NOTHING`);
+    await client.query(`CREATE OR REPLACE FUNCTION create_tenant_whatsapp_defaults() RETURNS trigger AS $$
+      BEGIN INSERT INTO whatsapp_preferences(tenant_id) VALUES(NEW.id) ON CONFLICT DO NOTHING; RETURN NEW; END;
+    $$ LANGUAGE plpgsql`);
+    await client.query(`DROP TRIGGER IF EXISTS tenant_whatsapp_defaults ON tenants`);
+    await client.query(`CREATE TRIGGER tenant_whatsapp_defaults AFTER INSERT ON tenants FOR EACH ROW EXECUTE FUNCTION create_tenant_whatsapp_defaults()`);
+    await client.query(`CREATE INDEX IF NOT EXISTS whatsapp_events_pending ON whatsapp_events(id) WHERE processed_at IS NULL`);
+    await client.query(`CREATE OR REPLACE FUNCTION capture_whatsapp_booking() RETURNS trigger AS $$
+    DECLARE k TEXT; BEGIN
+      IF NOT EXISTS (SELECT 1 FROM whatsapp_settings WHERE id=1 AND config->>'enabled'='true') THEN RETURN NEW; END IF;
+      IF NOT EXISTS (SELECT 1 FROM whatsapp_preferences WHERE tenant_id=NEW.tenant_id AND enabled) THEN RETURN NEW; END IF;
+      IF TG_OP='INSERT' THEN k := 'new';
+      ELSIF NEW.status IN ('cancelled','rejected') AND OLD.status IS DISTINCT FROM NEW.status THEN k := 'cancelled';
+      ELSIF (NEW.booking_date,NEW.booking_time) IS DISTINCT FROM (OLD.booking_date,OLD.booking_time) THEN k := 'rescheduled';
+      ELSIF NEW.status='confirmed' AND OLD.status IS DISTINCT FROM NEW.status THEN k := 'confirmed';
+      ELSE RETURN NEW; END IF;
+      INSERT INTO whatsapp_events(booking_id,kind,previous,version,snapshot) VALUES(NEW.id,k,CASE WHEN TG_OP='UPDATE' THEN to_jsonb(OLD) ELSE NULL END, clock_timestamp()::text,to_jsonb(NEW));
+      RETURN NEW;
+    END; $$ LANGUAGE plpgsql`);
+    await client.query(`DROP TRIGGER IF EXISTS whatsapp_booking_event ON bookings`);
+    await client.query(`CREATE TRIGGER whatsapp_booking_event AFTER INSERT OR UPDATE ON bookings FOR EACH ROW EXECUTE FUNCTION capture_whatsapp_booking()`);
+
 }
 
 module.exports = { query, transaction, initDatabase, getPool };

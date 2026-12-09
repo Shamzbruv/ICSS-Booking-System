@@ -5,17 +5,22 @@ Allow: /$
 Allow: /industries/
 Allow: /faq
 Allow: /terms
-Allow: /platform-setup.html
 
 # Block internal app routes
-Disallow: /onboarding
-Disallow: /themes
-Disallow: /editor
-Disallow: /provisioning
-Disallow: /custom-theme
-Disallow: /platform
-Disallow: /forgot-password
-Disallow: /reset-password
+Disallow: /onboarding$
+Disallow: /onboarding/
+Disallow: /themes$
+Disallow: /themes/
+Disallow: /editor$
+Disallow: /editor/
+Disallow: /provisioning$
+Disallow: /provisioning/
+Disallow: /custom-theme$
+Disallow: /custom-theme/
+Disallow: /platform$
+Disallow: /platform/
+Disallow: /forgot-password$
+Disallow: /reset-password$
 
 # Block admin panel
 Disallow: /admin/
@@ -25,8 +30,5 @@ Disallow: /api/
 
 # Block template previews (internal)
 Disallow: /Template/
-
-# Block query string duplicates
-Disallow: /*?*
 
 Sitemap: https://icssbookings.com/sitemap.xml

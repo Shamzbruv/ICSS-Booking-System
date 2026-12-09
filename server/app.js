@@ -23,6 +23,7 @@ const calendarRoutes    = require('./routes/v1/calendar');
 const themesRoutes      = require('./routes/v1/themes');
 const servicesRoutes    = require('./routes/v1/services');
 const platformRoutes    = require('./routes/v1/platform');
+const consultations = require('./routes/v1/consultations');
 const partnerRoutes     = require('./routes/v1/partners');
 const notificationRoutes = require('./routes/v1/notifications');
 const manageRoutes       = require('./routes/v1/manage');
@@ -74,13 +75,19 @@ app.use(express.urlencoded({ extended: true }));
 
 // ─── Rate Limiting ────────────────────────────────────────────────────────────
 app.use('/api/', rateLimiter);
+const newsletter = require('./routes/v1/newsletter');
+app.use('/api/v1/newsletter', newsletter.publicRouter);
+app.use('/api/v1/service-followups', require('./routes/v1/serviceFollowups'));
+
+
+app.post('/api/v1/whatsapp/webhook', (req,res,next) => require('./services/whatsapp').webhook(req,res).catch(next));
 
 // ─── Tenant Resolution ───────────────────────────────────────────────────────
 // Injects req.tenant on every /api/v1/ request
 // Platform routes bypass tenant resolution — they operate cross-tenant
 app.use('/api/v1', (req, res, next) => {
     // /manage resolves its business from the signed manage link itself.
-    if (req.path.startsWith('/platform') || req.path.startsWith('/partners') || req.path === '/manage' || req.path.startsWith('/manage/')) return next();
+    if (req.path === '/consultations' || req.path.startsWith('/consultations/') || req.path.startsWith('/platform') || req.path.startsWith('/partners') || req.path === '/manage' || req.path.startsWith('/manage/')) return next();
     tenantResolver(req, res, next);
 });
 
@@ -102,13 +109,29 @@ app.get('/Template/:file', (req, res, next) => {
 });
 app.use('/Template', express.static(path.join(__dirname, '../Template')));
 
+const publicDir = path.join(__dirname, '../public');
+const frontendDist = path.join(__dirname, '../frontend/dist');
+const { APP_ROUTES } = require('./services/tenantSeo');
+const { createTenantSiteHandlers } = require('./routes/tenantSites');
+const tenantSites = createTenantSiteHandlers(frontendDist, publicDir);
+app.get('/', tenantSites.homepage);
+app.get('/sitemap.xml', tenantSites.sitemap);
+app.get('/index.html', (req, res) => res.redirect(308, '/'));
+app.get('/industries', (req, res) => {
+    if (req.path.endsWith('/')) return res.redirect(308, '/industries');
+    res.sendFile(path.join(publicDir, 'industries/index.html'));
+});
+app.get(/^\/industries\/([a-z-]+)(?:\.html|\/)$/, (req, res) => {
+    const slug = req.params[0];
+    res.redirect(308, slug === 'index' ? '/industries' : `/industries/${slug}`);
+});
+
 // Serve legacy public folder (landing page, legal pages, industry pages, images, etc.) FIRST
-app.use('/', express.static(path.join(__dirname, '../public'), {
+app.use('/', express.static(publicDir, {
     extensions: ['html']
 }));
 
 // Serve the compiled React application (SPA)
-const frontendDist = path.join(__dirname, '../frontend/dist');
 app.use(express.static(frontendDist));
 
 // ─── API Routes ───────────────────────────────────────────────────────────────
@@ -126,7 +149,13 @@ app.use('/api/v1/calendar',     calendarRoutes);
 app.use('/api/v1/themes',       themesRoutes);
 app.use('/api/v1/services',     servicesRoutes);
 app.use('/api/v1/invoices', require('./routes/v1/invoices'));
+app.use('/api/v1/newsletter', newsletter.adminRouter);
+app.use('/api/v1/announcements', require('./routes/v1/announcements').tenantRouter);
+app.use('/api/v1/patients', (req,res,next) => require('./routes/v1/patients')(req,res,next));
+app.use('/api/v1/clients', require('./routes/v1/clients'));
 app.use('/api/v1/reviews', require('./routes/v1/reviews'));
+app.use('/api/v1/consultations', consultations.publicRouter);
+app.use('/api/v1/platform/consultations', consultations.staffRouter);
 app.use('/api/v1/platform',     platformRoutes);
 app.use('/api/v1/partners',     partnerRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
@@ -143,14 +172,18 @@ app.get('/health', (req, res) => {
     });
 });
 
-// ─── React SPA Fallback ───────────────────────────────────────────────────────
-// Serve React SPA for app routes. Static public pages (/, /industries/*, /faq, /terms)
-// are already handled above by express.static(public) — so exclude them here.
-app.get(/^\/(?!api\/|admin\/|admin$|Template\/|media\/|health$|industries\/|industries$|faq|terms|sitemap\.xml|robots\.txt|favicon|logo)/, (req, res) => {
+// Internal SPA pages and demo templates are excluded before any tenant lookup.
+app.get(/^\/demo\/(?:driving-lessons-ja-preview|clarkies-driving-school-preview)(?:\/(?:home|about|gallery|book))?\/?$/, tenantSites.drivingLessonsPreview);
+app.get(new RegExp(`^/(?:${APP_ROUTES.join('|')})(?:/|$)`), (req, res) => {
+    res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
     res.sendFile(path.join(frontendDist, 'index.html'));
 });
 
-// ─── 404 Handler (API only now) ──────────────────────────────────────────────
+// Public tenant websites get their own HTML metadata before React starts.
+app.get(/^\/([a-z0-9-]{2,50})\/(share-card\.png|site-logo\.png)$/, tenantSites.shareCard);
+app.get(/^\/([a-z0-9-]{2,50})(?:\/(home|about|gallery|book|shop|order))?\/?$/, tenantSites.tenantPage);
+
+// ─── 404 Handler ──────────────────────────────────────────────
 app.use((req, res) => {
     res.status(404).json({ error: 'Route not found', path: req.path });
 });
@@ -181,6 +214,9 @@ async function start() {
             console.log(`   API:     http://localhost:${PORT}/api/v1/`);
             console.log(`   Mode:    ${process.env.NODE_ENV || 'development'}\n`);
             startCronJobs();
+            require('./services/newsletter').startNewsletterWorker();
+            require('./services/serviceFollowups').startServiceFollowupWorker();
+            require('./services/whatsapp').startWorker();
             const { initPush, startNotificationJobs } = require('./services/notifications');
             initPush().then((ready) => console.log(ready ? '   Push:    enabled' : '   Push:    unavailable'));
             startNotificationJobs();

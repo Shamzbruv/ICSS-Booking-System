@@ -1,0 +1,54 @@
+const router=require('express').Router();
+const {query}=require('../../db/connection');
+const wa=require('../../services/whatsapp');
+const {callbackUrl}=require('../../services/whatsappConnection');
+const {validateWhatsAppPreferences,saveWhatsAppPreferences}=require('../../services/whatsappPreferences');
+router.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
+router.get('/',async(req,res)=>{const c=await wa.config();res.json({enabled:c.enabled,sid:c.sid,from:c.from,tokenConfigured:!!c.token,templates:c.templates,callbackUrl:callbackUrl(c),webhookConfigured:!!c.webhook_configured_at});});
+router.put('/',async(req,res)=>{if(req.user.role!=='platform_owner')return res.status(403).json({error:'Only the platform owner can change Twilio credentials.'});try{await wa.saveConfig(req.body);res.json({saved:true});}catch(e){res.status(400).json({error:e.message});}});
+router.put('/enabled', async (req, res) => {
+    if (req.user.role !== 'platform_owner') {
+        return res.status(403).json({ error: 'Only the platform owner can turn WhatsApp on or off.' });
+    }
+    if (typeof req.body?.enabled !== 'boolean') {
+        return res.status(400).json({ error: 'Choose whether to turn WhatsApp on or off.' });
+    }
+    try {
+        res.json({ enabled: await wa.setEnabled(req.body.enabled) });
+    } catch (error) {
+        res.status(400).json({ error: error.message });
+    }
+});
+router.post('/test',async(req,res)=>{try{res.json(await wa.checkConnection());}catch(e){res.status(400).json({error:e.message});}});
+router.post('/test-message',async(req,res)=>{
+ const phone=wa.normalizeWhatsappNumber(req.body.phone);
+ if(!phone||req.body.consent!==true)return res.status(400).json({error:'Enter your test number and confirm permission to message it.'});
+ const c=await wa.config();
+ if(!c.enabled)return res.status(409).json({error:'WhatsApp is turned off.'});
+ if(!c.sid||!c.token)return res.status(400).json({error:'Save your Twilio Account SID and Auth Token first.'});
+ const blocked=await query('SELECT phone FROM whatsapp_optouts WHERE phone=$1',[phone]);if(blocked.rows.length)return res.status(400).json({error:'This number opted out. Use a different consenting test number.'});
+ const vars=wa.variables('confirmation',{id:'TEST-ONLY',name:'Test customer',service_name:'Integration test — no appointment created',booking_date:'2030-01-01',booking_time:'10:00'},{name:'ICSS Bookings test'});
+ const log=await query(`INSERT INTO whatsapp_deliveries(recipient,template,variables,status,attempts) VALUES($1,'confirmation',$2,'sending',1) RETURNING id`,[phone,JSON.stringify(vars)]);
+ let result;
+ try {
+  result = await wa.sendTemplate(c, phone, 'confirmation', vars);
+ } catch (error) {
+  const failure = wa.deliveryFailure(error);
+  await query('UPDATE whatsapp_deliveries SET status=$2,error=$3,updated_at=NOW() WHERE id=$1', [log.rows[0].id, failure.status, failure.message]);
+  return res.status(400).json({ error: failure.message });
+ }
+ const status = result.status || 'queued';
+ await query(`UPDATE whatsapp_deliveries SET status=CASE WHEN status='sending' THEN $2 ELSE status END,message_sid=$3,updated_at=NOW() WHERE id=$1`, [log.rows[0].id, status, result.sid]);
+ res.json({ status });
+});
+router.get('/history',async(req,res)=>{const r=await query(`SELECT id,tenant_id,booking_id,recipient,template,status,message_sid,error,created_at FROM whatsapp_deliveries ORDER BY id DESC LIMIT 100`);res.json({deliveries:r.rows});});
+router.get('/businesses',async(req,res)=>{const r=await query(`SELECT t.id,t.name,COALESCE(p.enabled,true) AS enabled,COALESCE(p.providers,'[]') AS providers,COALESCE(p.reminders,'[24,2]') AS reminders,COALESCE(p.daily_limit,100) AS daily_limit FROM tenants t LEFT JOIN whatsapp_preferences p ON p.tenant_id=t.id ORDER BY t.name`);res.json({businesses:r.rows});});
+router.put('/businesses/:id',async(req,res)=>{
+ let settings;
+ try{settings=validateWhatsAppPreferences(req.body);}catch(err){return res.status(400).json({error:err.message});}
+ if(!Number.isInteger(req.body.daily_limit)||req.body.daily_limit<1||req.body.daily_limit>10000)return res.status(400).json({error:'Daily message limit must be between 1 and 10,000.'});
+ if(!/^[a-f0-9-]{36}$/i.test(req.params.id))return res.status(400).json({error:'Invalid business ID.'});
+ const r=await query('SELECT id FROM tenants WHERE id=$1',[req.params.id]);if(!r.rows.length)return res.sendStatus(404);
+ await saveWhatsAppPreferences(req.params.id,settings,req.body.daily_limit);res.json({saved:true});
+});
+module.exports=router;

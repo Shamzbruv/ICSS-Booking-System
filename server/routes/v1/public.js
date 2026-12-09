@@ -11,6 +11,7 @@ const { normalizeDepositConfig } = require('../../services/paymentRules');
 const { publicGatewaySummary } = require('../../services/paymentGateways');
 const { themeKeyForName } = require('../../services/siteConfig');
 const { readShopSettings } = require('../../services/shop');
+const { WHATSAPP_TERMS_VERSION, getWhatsAppPreferences } = require('../../services/whatsappPreferences');
 
 // GET /api/v1/public/tenant — Expose safe branding for the booking widget
 router.get('/tenant', async (req, res) => {
@@ -52,9 +53,23 @@ router.get('/tenant', async (req, res) => {
         ,customPalette: branding?.customPalette || {}
     };
 
-    res.json({
+    const [whatsapp, newsletter] = await Promise.all([
+        getWhatsAppPreferences(id).catch(err => {
+            console.error('[Public/WhatsApp]', err.message);
+            return null;
+        }),
+        query('SELECT enabled FROM newsletter_settings WHERE tenant_id=$1', [id]).catch(err => {
+            console.error('[Public/Newsletter]', err.code || err.name);
+            return { rows: [] };
+        })
+    ]);
+
+    res.set('Cache-Control', 'no-store').json({
         name,
         slug,
+        newsletter_enabled: Boolean(newsletter.rows[0]?.enabled),
+        whatsapp_available: Boolean(whatsapp?.enabled && whatsapp.platform_enabled),
+        whatsapp_terms_version: WHATSAPP_TERMS_VERSION,
         plan: plan_id,
         branding: safeBranding,
         layout: req.tenant.layout,

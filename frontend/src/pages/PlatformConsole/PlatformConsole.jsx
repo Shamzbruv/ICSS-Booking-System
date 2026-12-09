@@ -13,6 +13,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { ConsoleProvider, useConsole } from './ConsoleContext';
 import ImpersonationBanner from './ImpersonationBanner';
+import WhatsAppSettings from './WhatsAppSettings';
+import Announcements from './Announcements';
+import ConsultationWorkspace from '../Consultations/ConsultationWorkspace';
 import TenantDrawer from './TenantDrawer';
 import InstallPlatformApp from './InstallPlatformApp';
 import { api } from '../../api';
@@ -64,10 +67,13 @@ function ConsoleLogin() {
 // ── Sidebar nav ────────────────────────────────────────────────────────────────
 const NAV = [
   { id: 'dashboard',  icon: 'dashboard', label: 'Dashboard' },
+  { id: 'consultations', icon: 'calendar', label: 'Consultations', consultationTeam: true },
   { id: 'tenants',    icon: 'building', label: 'Tenants' },
   { id: 'themes',     icon: 'layout', label: 'Themes' },
   { id: 'jobs',       icon: 'activity', label: 'Jobs & Queue' },
+  { id: 'announcements', icon: 'message', label: 'Announcements' },
   { id: 'payments',   icon: 'payment', label: 'Payments' },
+  { id: 'whatsapp',   icon: 'message', label: 'WhatsApp' },
   { id: 'audit',      icon: 'receipt', label: 'Audit Log' },
   { id: 'team',       icon: 'users', label: 'Developer Admins', ownerOnly: true },
   { id: 'contracts',  icon: 'pen', label: 'Contracts', ownerOnly: true },
@@ -565,6 +571,8 @@ function InfoRow({ label, value }) {
 }
 
 const VIEW_MAP = {
+  announcements: <Announcements />,
+  whatsapp: <WhatsAppSettings />,
   dashboard:<DashboardView />,
   tenants:  <TenantsView />,
   themes:   <ThemesView />,
@@ -579,7 +587,8 @@ const VIEW_MAP = {
 // ── Console shell ─────────────────────────────────────────────────────────────
 function ConsoleShell() {
   const { platformUser, logout, loading, authError, isImpersonating } = useConsole();
-  const [activeView, setActiveView] = useState('dashboard');
+  const requestedConsultation = new URLSearchParams(window.location.search).get('consultation');
+  const [activeView, setActiveView] = useState(requestedConsultation ? 'consultations' : 'dashboard');
   const [navOpen, setNavOpen] = useState(false);
   const navTriggerRef = useRef(null);
   const sidebarRef = useRef(null);
@@ -587,6 +596,7 @@ function ConsoleShell() {
     if (!platformUser || loading) return;
     return window.ICSSMobileNavigation?.({ trigger: navTriggerRef.current, drawer: sidebarRef.current, onOpen: () => setNavOpen(true), onClose: () => setNavOpen(false), breakpoint: 760 });
   }, [platformUser, loading]);
+  const canManageConsultations = platformUser?.consultationsAccess === true;
   const activeLabel = NAV.find(item => item.id === activeView)?.label || 'Platform Console';
 
   if (loading) return <div className={s.fullscreen}><div className={s.spinner} /></div>;
@@ -610,10 +620,11 @@ function ConsoleShell() {
         </div>
 
         <nav className={s.sidebar__nav}>
-          {NAV.filter(item => !item.ownerOnly || platformUser.role === 'platform_owner').map(item => (
+          {NAV.filter(item => (!item.ownerOnly || platformUser.role === 'platform_owner') && (!item.consultationTeam || canManageConsultations)).map(item => (
             <button
               key={item.id}
               className={`${s.navItem} ${activeView === item.id ? s['navItem--active'] : ''}`}
+              aria-current={activeView === item.id ? 'page' : undefined}
               onClick={() => { setActiveView(item.id); setNavOpen(false); }}
             >
               <span className={s.navItem__icon}><svg aria-hidden="true" width="20" height="20"><use href={`/icons/ui.svg#${item.icon}`} /></svg></span>
@@ -640,7 +651,11 @@ function ConsoleShell() {
       {/* Main */}
       <main className={s.main}>
         <div className={s.pageHelpBar}><button type="button" className="page-help-button" aria-label={`About this page: ${activeLabel}`} title="About this page" onClick={event => window.ICSSPageHelp?.open(`platform:${activeView}`, event.currentTarget)}>?</button></div>
-        {VIEW_MAP[activeView]}
+        {activeView === 'consultations'
+          ? canManageConsultations
+            ? <ConsultationWorkspace requestedId={requestedConsultation} />
+            : <p role="alert">Sign in with a consultation team account to open this request.</p>
+          : VIEW_MAP[activeView]}
       </main>
     </div>
   );

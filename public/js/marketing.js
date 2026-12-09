@@ -6,7 +6,6 @@ nav.addEventListener('click', event => { if (event.target.closest('a')) closeMen
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && nav.classList.contains('is-open')) { closeMenu(); toggle.focus(); } });
 document.addEventListener('click', event => { if (!event.target.closest('.navigation')) closeMenu(); });
 window.matchMedia('(min-width: 801px)').addEventListener('change', closeMenu);
-document.querySelectorAll('[data-scroll-target]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.scrollTarget)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })));
 document.getElementById('year').textContent = new Date().getFullYear();
 
 // ── "See your space" live website preview ────────────────────────────────────
@@ -190,20 +189,5 @@ document.getElementById('year').textContent = new Date().getFullYear();
     select.addEventListener('change', sync);
     document.getElementById('shopTryForm').addEventListener('submit', (event) => event.preventDefault());
     sync();
-  }
-
-  // Industry grid: open every template with its shop switched on.
-  const toggle = document.getElementById('showcaseShop');
-  const grid = document.getElementById('industryGrid');
-  if (toggle && grid) {
-    const links = [...grid.querySelectorAll('a[href^="/demo/"]')];
-    links.forEach((a) => { a.dataset.base = a.getAttribute('href'); });
-    toggle.addEventListener('change', () => {
-      links.forEach((a) => {
-        a.href = toggle.checked ? `${a.dataset.base}/shop?shop=1` : a.dataset.base;
-        const label = a.querySelector('small');
-        if (label) label.textContent = toggle.checked ? 'Preview template with shop' : 'Preview template';
-      });
-    });
   }
 })();

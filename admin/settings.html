@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>ICSS Admin — Payment Settings</title>
+    <title>ICSS Admin — Settings</title>
     <link rel="icon" type="image/png" href="./favicon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="/css/global-theme.css">
@@ -63,7 +63,7 @@
     <header class="page-header">
         <div>
             <h1 class="page-title">Settings</h1>
-            <p class="page-subtitle">Manage payment options and your business schedule.</p>
+            <p class="page-subtitle">Manage notifications, payment options and your business schedule.</p>
         </div>
     </header>
 
@@ -78,11 +78,55 @@
         </div>
     </section>
 
+    <section class="card settings-card" id="emailReplySettings" style="max-width: 800px; margin: 0 auto;" hidden>
+        <h2 class="settings-section-title">Customer email replies</h2>
+        <p class="page-subtitle settings-section-copy">Replies to your booking emails and newsletters go to this inbox. Leave it blank to use your existing business or account email.</p>
+        <form id="emailReplyForm" class="reschedule-policy">
+            <label for="emailReplyAddress">Reply-to email address</label>
+            <input type="email" class="form-control" id="emailReplyAddress" maxlength="254" placeholder="your-business@example.com">
+            <p id="emailReplyStatus" role="status"></p>
+            <button type="submit" class="btn btn-secondary">Save reply address</button>
+        </form>
+    </section>
+
     <section class="card settings-card" id="notifications" style="max-width: 800px; margin: 0 auto;" data-tour="notification-settings">
         <p class="settings-section-kicker">Alerts</p>
         <h2 class="settings-section-title">Notifications</h2>
         <p class="page-subtitle settings-section-copy">Get instant alerts on your phone and computer when customers book, pay, cancel or need approval. These settings are personal to your login.</p>
         <div id="notificationSettings" class="notif-settings"></div>
+    </section>
+
+    <section class="card settings-card" id="whatsapp-settings" style="max-width: 800px; margin: 0 auto;" hidden>
+        <h2 class="settings-section-title">WhatsApp notifications</h2>
+        <p id="whatsappSettingsStatus" class="page-subtitle settings-section-copy" role="status">Loading WhatsApp settings…</p>
+        <form id="whatsappSettingsForm" class="reschedule-policy" hidden>
+            <label class="notif-switch">
+                <span class="notif-switch-text"><span>Enable WhatsApp for this business</span><small>Customers choose whether to receive booking updates when they book.</small></span>
+                <input type="checkbox" id="whatsappEnabled"><span class="notif-switch-ui"></span>
+            </label>
+            <div class="form-group">
+                <label for="whatsappReminderHours">Reminder hours before the appointment</label>
+                <input type="text" id="whatsappReminderHours" class="form-control" placeholder="24, 2" aria-describedby="whatsappReminderHelp">
+                <small class="gw-help" id="whatsappReminderHelp">Enter up to four times, separated by commas. Leave blank to turn off WhatsApp reminders.</small>
+            </div>
+            <div class="form-group">
+                <h3>Team alerts</h3>
+                <p class="gw-help">Share the <a href="/whatsapp-terms#teams" target="_blank" rel="noreferrer">WhatsApp Messaging Terms</a> with authorized recipients and ask for permission before enabling their alerts.</p>
+                <div id="whatsappRecipients"></div>
+                <button type="button" id="addWhatsappRecipient" class="btn btn-ghost">Add recipient</button>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save WhatsApp settings</button>
+        </form>
+        <template id="whatsappRecipientTemplate">
+            <div class="whatsapp-recipient">
+                <div class="reschedule-policy-grid">
+                    <label class="form-group">Name<input class="form-control" name="recipientName" maxlength="100" required></label>
+                    <label class="form-group">WhatsApp number<input class="form-control" name="recipientPhone" type="tel" placeholder="+1 876 555 0000" required></label>
+                </div>
+                <label><input type="checkbox" name="recipientConsent"> This recipient agreed to receive WhatsApp booking alerts.</label>
+                <button type="button" class="btn btn-ghost" data-remove-recipient>Remove recipient</button>
+            </div>
+        </template>
     </section>
 
     <section class="card settings-card" id="rescheduling" style="max-width: 800px; margin: 0 auto;" data-tour="reschedule-policy">
@@ -391,6 +435,7 @@
 <script src="js/admin.js"></script>
 <script src="js/notifications.js" defer></script>
 <script src="js/reschedulePolicy.js" defer></script>
+<script src="js/whatsappSettings.js" defer></script>
 <script>
     const DAYS = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
     const DAY_LABELS = { monday:'Monday', tuesday:'Tuesday', wednesday:'Wednesday', thursday:'Thursday', friday:'Friday', saturday:'Saturday', sunday:'Sunday' };
@@ -462,6 +507,7 @@
                 showToast('Timezone saved.', 'success');
             } catch (err) { showToast('Could not save timezone: ' + err.message, 'error'); }
         });
+        if (getUser()?.role === 'tenant_admin') loadReplySettings();
         await loadSettings();
         document.getElementById('settingsForm').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -748,6 +794,32 @@
             if (typeof showToast === 'function') showToast('Could not copy the calendar feed link.', 'error');
             else alert('Could not copy the calendar feed link.');
         }
+    }
+
+    async function loadReplySettings() {
+        const endpoint = `/api/v1/tenants/${encodeURIComponent(getTenantSlug())}/email-replies`;
+        const address = document.getElementById('emailReplyAddress');
+        const status = document.getElementById('emailReplyStatus');
+        const form = document.getElementById('emailReplyForm');
+        const update = data => {
+            address.value = data.configured;
+            status.textContent = data.effective ? 'Replies go to ' + data.effective : 'Add an inbox where you want customer replies to go.';
+        };
+        document.getElementById('emailReplySettings').hidden = false;
+        try {
+            const settings = await apiFetch(endpoint);
+            update(settings);
+        } catch (error) { status.textContent = error.message; }
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                update(await apiFetch(endpoint,{ method:'PATCH',body:{ email:address.value } }));
+                showToast('Reply address saved.','success');
+            } catch (error) { status.textContent = error.message; }
+            finally { button.disabled = false; }
+        });
     }
 
     async function loadSettings() {

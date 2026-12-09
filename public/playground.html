@@ -43,6 +43,16 @@
   <script>
     (function () {
       var TEMPLATES = [
+        { key: "driving-lessons", label: "Driving Lessons · Harbour Driving School" },
+        { key: "expert-booking", label: "Expert Consultant Website" },
+        { key: "influencers", label: "Influencers & Content Creators" },
+        { key: "pastor-ministry", label: "Pastoral Care · Pastor Andrew Bennett" },
+        { key: "plumbing", label: "Plumbers · Bluewater Plumbing" },
+        { key: "electrical", label: "Electricians · CurrentLine Electrical" },
+        { key: "air-conditioning", label: "AC Technicians · Cool Breeze AC" },
+        { key: "carpentry", label: "Carpenters · Cedarline Carpentry" },
+        { key: "painting", label: "Painters · FreshCoat Painting" },
+        { key: "tiling", label: "Tile Installers · LevelStone Tiling" },
         { key: 'barber', label: 'Barber · Iron & Blade' },
         { key: 'hairdresser', label: 'Hair salon · Blush & Braids' },
         { key: 'nail-tech', label: 'Nail tech · Elegant Nails' },
@@ -74,7 +84,7 @@
         themeKey: theme,
         templates: TEMPLATES,
         previewBase: '/demo/' + theme,
-        ctaHref: '/onboarding',
+        ctaHref: '/onboarding?template=' + encodeURIComponent(theme),
         onReady: function (instance) {
           if (instance._personalised) return;
           instance._personalised = true;
@@ -90,6 +100,7 @@
       var originalSwitch = builder.switchTemplate.bind(builder);
       builder.switchTemplate = function (key) {
         builder.previewBase = '/demo/' + key;
+        if (builder.ctaLink) builder.ctaLink.href = '/onboarding?template=' + encodeURIComponent(key);
         builder._personalised = false;
         originalSwitch(key);
       };

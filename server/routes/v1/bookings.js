@@ -4,11 +4,14 @@
  */
 
 const express = require('express');
+const { themeKeyForName } = require('../../services/siteConfig');
 const router  = express.Router();
 const { query, transaction }    = require('../../db/connection');
 const { authenticate, requireRole, requireTenantOwnership } = require('../../middleware/auth');
 const { enforceBookingLimit }   = require('../../services/subscription');
-const { sendBookingCancellationEmail, sendBookingPendingReviewEmail, sendBookingCompletedEmail } = require('../../services/email');
+const { sendBookingCancellationEmail, sendBookingPendingReviewEmail } = require('../../services/email');
+const { enrollFollowup } = require('../../services/serviceFollowups');
+const { saveBookingReviewEmail, dispatchEmailOutbox } = require('../../services/emailOutbox');
 const { sendBookingConfirmationNotifications } = require('../../services/bookingNotifications');
 const calendarSync              = require('../../services/calendarSync');
 const { normalizeDepositConfig, calculateAmountDue } = require('../../services/paymentRules');
@@ -20,6 +23,7 @@ const { ensureBookingInvoice } = require('../../services/bookingInvoices');
 const { notifyNewBooking, notifyBookingStatusChange, notifyReschedule } = require('../../services/notifications');
 const { RESCHEDULABLE_STATUSES, normalizePolicy, normalizeReason, STAFF_REASONS, CLIENT_REASONS } = require('../../services/bookingReschedule');
 const { sendBookingRescheduledEmail, sendRescheduleDeclinedEmail } = require('../../services/email');
+const { WHATSAPP_TERMS_VERSION, bookingWhatsAppStatus } = require('../../services/whatsappPreferences');
 
 const MAX_BOOKINGS_PER_DAY = 14;
 // Bump when /terms or the booking-consent wording changes materially.
@@ -149,7 +153,7 @@ async function validateTenantAvailability(client, tenant, date, time, totalServi
 
 // POST /api/v1/bookings — Create a new booking
 async function createBooking(req, res) {
-    const { name, email, phone, date, time, notes, region, service_id, receipt_image, after_hours_request, whatsapp_opt_in, terms_accepted } = req.body;
+    const { name, email, phone, date, time, notes, region, service_id, receipt_image, after_hours_request, whatsapp_opt_in, whatsapp_terms_version, terms_accepted } = req.body;
     const assisted = req.assistedBooking === true;
     const tenant = req.tenant;
     const tenantId = tenant.id;
@@ -170,6 +174,9 @@ async function createBooking(req, res) {
     if (terms_accepted !== true) {
         return res.status(400).json({ error: 'Please accept the ICSS Bookings Terms & Conditions and the booking policy to continue.' });
     }
+    if (whatsapp_opt_in === true && whatsapp_terms_version !== WHATSAPP_TERMS_VERSION) {
+        return res.status(400).json({ error: 'Refresh this page and review the current WhatsApp Messaging Terms before opting in.' });
+    }
 
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
     const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -188,13 +195,19 @@ async function createBooking(req, res) {
         return res.status(400).json({ error: 'This time slot has already passed or is too soon. Please choose another time.' });
     }
 
-    const sanitizedNotes = notes ? notes.substring(0, 500).replace(/[<>&"']/g, '') : null;
-
     try {
         const result = await transaction(async (client) => {
-            // Pessimistic Locking: Lock the tenant row to serialize concurrent booking attempts
-            // This prevents race conditions on capacity checks and slot availability.
+            // Lock the tenant so availability and template checks use the current booking settings.
             await client.query(`SELECT id FROM tenants WHERE id = $1 FOR UPDATE`, [tenantId]);
+
+            const sanitizedNotes = notes ? notes.substring(0, 500).replace(/[<>&"']/g, '') : null;
+            if (!assisted && sanitizedNotes?.trim()) {
+                const { rows: [activeTheme] } = await client.query(
+                    `SELECT th.name FROM tenants t JOIN themes th ON th.id = t.theme_id WHERE t.id = $1`, [tenantId]);
+                if (themeKeyForName(activeTheme?.name) === 'health') {
+                    throw Object.assign(new Error('Online medical bookings accept appointment details only. Clear the notes or refresh this page. Contact the practice directly for medical concerns.'), { status: 400 });
+                }
+            }
 
             // 1. Fetch Service Details
             const svcRes = await client.query(`SELECT * FROM services WHERE id = $1 AND tenant_id = $2`, [service_id, tenantId]);
@@ -293,11 +306,13 @@ async function createBooking(req, res) {
             }
 
             // 5. Insert Booking
+            const whatsappStatus = await bookingWhatsAppStatus(tenantId, phone, whatsapp_opt_in, client.query.bind(client));
+            const acceptedWhatsAppVersion = whatsapp_opt_in === true ? WHATSAPP_TERMS_VERSION : null;
             const bookingRes = await client.query(
-                `INSERT INTO bookings (tenant_id, service_id, name, email, phone, booking_date, booking_time, start_time, end_time, notes, region, status, payment_mode, expires_at, is_after_hours_request, after_hours_fee, service_price, service_currency, whatsapp_opt_in, whatsapp_status, terms_accepted_at, terms_version, booking_source, created_by_user_id, terms_acceptance_method)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), $21, $22, $23, $24)
+                `INSERT INTO bookings (tenant_id, service_id, name, email, phone, booking_date, booking_time, start_time, end_time, notes, region, status, payment_mode, expires_at, is_after_hours_request, after_hours_fee, service_price, service_currency, whatsapp_opt_in, whatsapp_status, terms_accepted_at, terms_version, booking_source, created_by_user_id, terms_acceptance_method, whatsapp_terms_accepted_at, whatsapp_terms_version)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), $21, $22, $23, $24, CASE WHEN $25::text IS NOT NULL THEN NOW() END, $25)
                  RETURNING *`,
-                [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? Number(tenant.after_hours_fee || 0) : 0, Number(service.price || 0), service.currency || 'JMD', whatsapp_opt_in === true, whatsapp_opt_in === true ? 'pending' : 'not_requested', BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online']
+                [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? Number(tenant.after_hours_fee || 0) : 0, Number(service.price || 0), service.currency || 'JMD', whatsappStatus === 'pending', whatsappStatus, BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online', acceptedWhatsAppVersion]
             );
             const booking = bookingRes.rows[0];
             if (assisted) await client.query(
@@ -448,7 +463,10 @@ router.post('/:id/verify-payment', async (req, res) => {
 
 // GET /api/v1/bookings — List bookings (admin)
 router.get('/', authenticate, requireRole('staff', 'tenant_admin', 'super_admin'), async (req, res) => {
-    const { date, status, search, page = 1, limit = 50 } = req.query;
+    const { date, status, search, booking_id, page = 1, limit = 50 } = req.query;
+    if (booking_id !== undefined && (typeof booking_id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(booking_id))) {
+        return res.status(400).json({ error: 'Invalid booking reference.' });
+    }
     const tenantId = req.tenant.id;
     const offset   = (parseInt(page) - 1) * parseInt(limit);
 
@@ -456,6 +474,7 @@ router.get('/', authenticate, requireRole('staff', 'tenant_admin', 'super_admin'
     const params     = [tenantId];
     let p = 2;
 
+    if (booking_id) { conditions.push(`b.id = $${p++}`); params.push(booking_id); }
     if (date)   { conditions.push(`b.booking_date = $${p++}`);   params.push(date); }
     if (status) { conditions.push(`b.status = $${p++}`);          params.push(status); }
     if (search) {
@@ -468,11 +487,12 @@ router.get('/', authenticate, requireRole('staff', 'tenant_admin', 'super_admin'
     try {
         const [rows, total] = await Promise.all([
             query(
-                `SELECT b.*, s.name AS service_name,
+                `SELECT b.*, s.name AS service_name, review_email.status AS review_email_status,
                         pr.id AS pending_request_id, pr.new_date AS pending_new_date, pr.new_time AS pending_new_time,
                         pr.reason_code AS pending_reason_code, pr.reason AS pending_reason
                  FROM bookings b
                  LEFT JOIN services s ON s.id = b.service_id
+                 LEFT JOIN email_outbox review_email ON review_email.dedupe_key = 'booking_completed:' || b.id::text
                  LEFT JOIN LATERAL (
                      SELECT id, new_date, new_time, reason_code, reason FROM booking_reschedules
                      WHERE booking_id = b.id AND status = 'pending' ORDER BY created_at DESC LIMIT 1
@@ -521,6 +541,22 @@ router.get('/:id', authenticate, requireRole('staff', 'tenant_admin'), async (re
     }
 });
 
+async function queueReviewEmail(outbox) {
+    if (!outbox) return 'no_email';
+    if (outbox.status === 'sent' || outbox.status === 'sending') return outbox.status;
+    try {
+        await dispatchEmailOutbox(outbox.id);
+        return 'pending';
+    } catch (err) {
+        console.error('[Bookings/ReviewEmail] Could not schedule email:', err.message);
+        await query(
+            `UPDATE email_outbox SET status='failed', last_error=$2, updated_at=NOW()
+             WHERE id=$1 AND status IN ('pending','failed')`, [outbox.id, 'Could not schedule email delivery.']
+        ).catch(error => console.error('[Bookings/ReviewEmail]', error.message));
+        return 'failed';
+    }
+}
+
 // PATCH /api/v1/bookings/:id/status (Admin approval logic)
 router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), async (req, res) => {
     const { status, note } = req.body;
@@ -531,6 +567,7 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
     
     try {
         let previousStatus = null;
+        let reviewEmail = null;
         const result = await transaction(async (client) => {
             const bRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, [req.params.id, req.tenant.id]);
             if (bRes.rows.length === 0) {
@@ -590,11 +627,17 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
                 `UPDATE bookings SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
                 [status, booking.id]
             );
+            if (status === 'completed') {
+                reviewEmail = await saveBookingReviewEmail(client, updRes.rows[0]);
+                await enrollFollowup(client, updRes.rows[0]);
+            }
             return updRes.rows[0];
         });
 
         // Repeated requests are idempotent, including their notifications.
         if (status === previousStatus) return res.json({ success: true, booking: serializeBooking(result) });
+
+        const reviewEmailStatus = status === 'completed' ? await queueReviewEmail(reviewEmail) : undefined;
 
         // Async tasks
         if (status === 'confirmed') {
@@ -603,16 +646,41 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
         } else if (status === 'cancelled' || status === 'rejected') {
             calendarSync.syncBookingWithExternal(req.tenant.id, result).catch(console.error);
             sendBookingCancellationEmail(result, note, req.tenant).catch(console.error);
-        } else if (status === 'completed' && previousStatus !== 'completed') {
-            sendBookingCompletedEmail(result, req.tenant).catch(console.error);
         }
         notifyBookingStatusChange(req.tenant, result, status, { actorUserId: req.user?.id, actorName: req.user?.name || req.user?.email });
 
-        res.json({ success: true, booking: serializeBooking(result) });
+        res.json({ success: true, booking: serializeBooking(result), review_email_status: reviewEmailStatus });
     } catch (err) {
         if (err.status) return res.status(err.status).json({ error: err.message });
         console.error('[Bookings/StatusUpdate]', err.message);
         res.status(500).json({ error: 'Failed to update booking status.' });
+    }
+});
+
+// POST /api/v1/bookings/:id/review-email — send or retry for an already completed booking.
+router.post('/:id/review-email', authenticate, requireRole('staff', 'tenant_admin'), async (req, res) => {
+    try {
+        const outbox = await transaction(async client => {
+            const result = await client.query(
+                'SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+                [req.params.id, req.tenant.id]
+            );
+            const booking = result.rows[0];
+            if (!booking) throw Object.assign(new Error('Booking not found.'), { status: 404 });
+            if (booking.status !== 'completed') throw Object.assign(new Error('Mark the booking completed before sending a review email.'), { status: 409 });
+            if (!String(booking.email || '').trim()) throw Object.assign(new Error('This booking has no client email address.'), { status: 422 });
+            return saveBookingReviewEmail(client, booking);
+        });
+        const status = await queueReviewEmail(outbox);
+        res.status(status === 'failed' ? 503 : 200).json({
+            success: status !== 'failed',
+            review_email_status: status,
+            ...(status === 'failed' ? { error: 'The review email could not be queued. Please try again.' } : {})
+        });
+    } catch (err) {
+        if (err.status) return res.status(err.status).json({ error: err.message });
+        console.error('[Bookings/ReviewEmail]', err.message);
+        res.status(500).json({ error: 'Could not schedule the review email.' });
     }
 });
 

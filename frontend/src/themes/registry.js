@@ -12,10 +12,21 @@ import ThemePhotography from './ThemePhotography';
 import ThemeUniversal from './ThemeUniversal';
 import ThemeLandscaping from './ThemeLandscaping';
 import ThemeCleaning from './ThemeCleaning';
+import kits from '../site/presets/career-starter-kits.json';
 
-import { ThemePartyRentals, ThemeCarRental, ThemeCatering, ThemeDetailing, ThemeHomeRepairs, ThemeTutoring, ThemeMusicians } from './ThemeLocalServices';
+import { ThemePartyRentals, ThemeCarRental, ThemeCatering, ThemeDetailing, ThemeHomeRepairs, ThemeTutoring, ThemeMusicians,
+  ThemeDrivingLessons, ThemePastorMinistry, ThemeCateringEvents, ThemePhotographyVideo, ThemeTutoringCoaching, ThemeHomeServices, ThemeInfluencers, ThemeExpertBooking, TRADE_BOOKING_THEMES } from './ThemeLocalServices';
 
 export const BOOKING_THEMES = {
+  ...TRADE_BOOKING_THEMES,
+  influencers: ThemeInfluencers,
+  'expert-booking': ThemeExpertBooking,
+  'driving-lessons': ThemeDrivingLessons,
+  'pastor-ministry': ThemePastorMinistry,
+  'catering-events': ThemeCateringEvents,
+  'photography-video': ThemePhotographyVideo,
+  'tutoring-coaching': ThemeTutoringCoaching,
+  'home-services': ThemeHomeServices,
   musicians: ThemeMusicians,
   'party-rentals': ThemePartyRentals,
   'car-rental': ThemeCarRental,
@@ -39,6 +50,8 @@ export const BOOKING_THEMES = {
 };
 
 const LEGACY_NAMES = {
+  ...Object.fromEntries(kits.map(kit => [kit.name, kit.key])),
+  'Expert Booking Page': 'expert-booking',
   'Island Sound Music': 'musicians',
   'Island Occasion Rentals': 'party-rentals',
   'Island Drive Rentals': 'car-rental',

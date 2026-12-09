@@ -1,53 +1,17 @@
-# Twilio WhatsApp booking confirmations
+# Twilio WhatsApp booking notifications
 
-The Twilio Sandbox is only for testing with numbers that manually join the sandbox. Production booking confirmations require a registered WhatsApp sender and an approved Utility content template.
+## Verify the production connection
 
-## 1. Register the sender
+1. In Twilio Console, open the account or subaccount that owns the registered WhatsApp sender. Confirm that the account is active and the sender is online.
+2. In ICSS Bookings, open **Developer Platform → WhatsApp** as the platform owner. Enter that account’s live Account SID and Auth Token and the registered sender number, then choose **Save settings**. The console stores the token encrypted. A saved connection takes precedence over Railway environment variables.
+3. Choose **Test saved connection** to check the account and sender without sending a message. Twilio error `20003` indicates an authorization failure. Check that the Account SID and Auth Token are current and come from the same live account that owns the sender.
 
-In Twilio Console, open **Messaging → Senders → WhatsApp Senders** and register the business WhatsApp number. Complete Meta Business verification when prompted.
+## Publish the refreshed templates
 
-## 2. Create the confirmation template
+1. Open **Preview the refreshed WhatsApp templates** in ICSS Bookings. Each notification shows its replacement template name, body, and sample values in placeholder order.
+2. In Twilio Content Template Builder, create an English Text template for each replacement and submit it for WhatsApp approval in the **Utility** category. Use the distinct `_v2` names and supply the numbered samples.
+3. After WhatsApp approves a replacement, paste its `HX…` Content SID into the corresponding **Approved template IDs** field and choose **Save template IDs**. ICSS Bookings checks changed SIDs for approval before saving them.
 
-In **Messaging → Content Template Builder**, create a WhatsApp template in the **Utility** category with these variables in this exact order:
+## Verify delivery
 
-```text
-Hi {{1}}, your booking with {{2}} is confirmed.
-
-Service: {{3}}
-Date: {{4}}
-Time: {{5}}
-
-Add it to your calendar: {{6}}
-```
-
-Variables supplied by ICSS:
-
-1. Client first name
-2. Tenant/business name
-3. Service name
-4. Confirmed date
-5. Confirmed time
-6. Secure calendar page (Google, Apple, Outlook, and `.ics`)
-
-Submit the template for WhatsApp approval and copy its `HX...` Content SID after approval.
-
-## 3. Configure Railway
-
-Add these variables to the production service. Never paste the Auth Token into source code or a support message.
-
-```text
-WHATSAPP_ENABLED=false
-TWILIO_ACCOUNT_SID=AC...
-TWILIO_AUTH_TOKEN=...
-TWILIO_WHATSAPP_FROM=+1876...
-TWILIO_WHATSAPP_CONTENT_SID=HX...
-CALENDAR_LINK_SECRET=<long random secret>
-```
-
-Deploy once with `WHATSAPP_ENABLED=false`, confirm the other values are present, then change it to `true`.
-
-## 4. Test
-
-Create a real test booking, tick the WhatsApp consent option, and confirm it. The customer should receive the usual email plus the WhatsApp template. The calendar link opens a private page with Google Calendar and universal `.ics` options.
-
-Each booking records whether WhatsApp was requested, accepted by Twilio, skipped, or failed. A failed WhatsApp request does not prevent the email confirmation from being sent.
+Turn on WhatsApp when the sender is ready. Use **Send a test to your own WhatsApp** with a consenting number and check **Delivery history** for `delivered` or `read`. A `queued` status means Twilio accepted the request. Check Twilio logs before retrying a request marked `unknown`.

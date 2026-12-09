@@ -9,6 +9,12 @@
 
 // ── Media guidance shown next to every upload field ──────────────────────────
 export const MEDIA_GUIDE = {
+  shareImage: {
+    ratio: '1.9:1 landscape',
+    size: '1200 × 630 px',
+    format: 'JPG, PNG or WebP',
+    tip: 'Optional. Add a custom image for shared links, or leave it blank to use your logo.'
+  },
   heroImage: {
     ratio: '16:9 landscape',
     size: '1920 × 1080 px (minimum 1600 × 900)',
@@ -206,6 +212,10 @@ export const SECTION_TYPES = {
       list('hours', 'Opening hours', 'Day', [text('day', 'Day(s)'), text('time', 'Hours')])
     ]
   },
+  newsletter: {
+    label: 'Newsletter signup', icon: '✉', description: 'Invite visitors to subscribe. Enable signups in the Newsletter dashboard.',
+    fields: [text('title', 'Title'), area('subtitle', 'Text'), text('buttonLabel', 'Button text')]
+  },
   booking: {
     label: 'Booking widget', icon: '📅', description: 'Your live booking calendar and checkout.',
     fields: [text('title', 'Title'), area('subtitle', 'Subtitle')]
@@ -213,6 +223,7 @@ export const SECTION_TYPES = {
 };
 
 export const SECTION_DEFAULTS = {
+  newsletter: { title: 'Get news and updates', subtitle: 'Sign up for business updates. You can unsubscribe at any time.', buttonLabel: 'Subscribe' },
   hero: { mediaType: 'image', overlay: 0.45, align: 'center', height: 'full', ctaLabel: 'Book an appointment', ctaTarget: 'book', secondaryTarget: 'about', slides: [] },
   pageHeader: { overlay: 0.5 },
   intro: { imageSide: 'right', ctaTarget: 'book' },
@@ -261,7 +272,9 @@ export const GLOBAL_FIELDS = {
     toggle('autoplay', 'Try to start automatically (falls back to a play button)')
   ],
   seo: [
-    text('title', 'Browser tab / Google title'), area('description', 'Google description (150 characters)')
+    text('title', 'Search title (optional)'), area('description', 'Search description (optional)'),
+    media('shareImageUrl', 'Link preview image (optional)', 'image', 'shareImage'),
+    toggle('noIndex', 'Hide this website from search engines')
   ],
   footer: [area('text', 'Footer text')],
   booking: [
@@ -338,7 +351,7 @@ const BASE_SITE = {
   contact: { phone: '', whatsapp: '', email: '', address: '', mapQuery: '' },
   social: {},
   music: { enabled: false, url: '', title: '', volume: 0.35, autoplay: true },
-  seo: { title: '', description: '' },
+  seo: { title: '', description: '', shareImageUrl: '', noIndex: false },
   footer: { text: '' },
   policies: {
     bookingTerms: 'Please arrive on time for your appointment. If you need to cancel or reschedule, let us know at least 24 hours in advance. Late arrivals may have a shortened appointment, and missed appointments or late cancellations may lose any deposit paid.'
@@ -450,6 +463,7 @@ export function hexToRgba(hex, alpha) {
 export function isSafeMediaUrl(url) {
   const value = String(url || '').trim();
   if (!value) return false;
+  if (/^\/images\/starter-kits\/(?:template-[a-z-]+\.svg|[a-z]+(?:-[a-z]+)*\.webp)$/.test(value)) return true;
   if (/^\/media\/[0-9a-f-]{36}$/i.test(value)) return true;
   // Playground uploads stay in the browser as same-origin blob: URLs (never saved).
   if (value.startsWith(`blob:${window.location.origin}/`)) return true;

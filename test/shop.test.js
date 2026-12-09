@@ -136,6 +136,7 @@ test('order tracking links are signed for one order', () => {
 
 test('shop is wired into the app, website, dashboard and landing page', () => {
     assert.match(read('server/app.js'), /app\.use\('\/api\/v1\/shop',\s+shopRoutes\)/);
+    assert.match(read('server/app.js'), /home\|about\|gallery\|book\|shop\|order/, 'tenant websites must serve /:slug/shop and /:slug/order');
     assert.match(read('server/app.js'), /startShopJobs\(\)/);
     const db = read('server/db/connection.js');
     for (const table of ['products', 'shop_orders', 'shop_order_items', 'shop_order_events']) assert.match(db, new RegExp(`CREATE TABLE IF NOT EXISTS ${table}`));
@@ -160,7 +161,7 @@ test('shop is wired into the app, website, dashboard and landing page', () => {
     const home = read('public/index.html');
     assert.match(home, /id="online-shop"/);
     assert.match(home, /id="spaceShop"/);
-    assert.match(home, /id="showcaseShop"/);
+    assert.match(home, /\/demo\/hairdresser\/shop\?shop=1/);
     assert.match(home, /Knutsford Express/);
     assert.doesNotMatch(home, /onclick=/i);
     for (const image of home.matchAll(/src="(\/images\/shop\/[^"]+)"/g)) {

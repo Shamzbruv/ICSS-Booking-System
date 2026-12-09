@@ -15,6 +15,11 @@
       ['Statuses and cancellation', 'Review a booking before approving a payment or changing its status. Cancelled or rejected appointments cannot simply be revived as unpaid confirmed bookings. Cancellation may notify the customer; add a useful reason when prompted.', '#tableBody'],
       ['Invoices and customer messages', 'Booking emails can include a branded invoice when a customer email is available. For a phone customer without email, use Invoices to download a copy. Check the actual status before repeating a request after a lost connection.']
     ]],
+    'clients.html': ['Clients', 'Find the people who booked with your business and review their history.', [
+      ['Find a client', 'Search by name, email, or phone. The Visits filter lets you find returning clients, first-time visitors, and clients without any completed visits.', '#clientFilters'],
+      ['Understand the totals', 'A visit counts after you mark its booking Completed. Most-used services are ranked by those visits. Total bookings also includes upcoming, cancelled and other appointments.', '.client-metrics'],
+      ['Open a profile', 'View contact details, the next confirmed appointment and past bookings. Open any booking to manage that specific appointment.', '#clientResults']
+    ]],
     'availability.html': ['Availability', 'Control which dates and individual appointment slots customers may book.', [
       ['Choose a date', 'Move through the calendar and select the date you want to review. Inspect its day state and time slots before making changes.', '.calendar'],
       ['Block a whole day', 'Use a day block for holidays, closures or dates when the business cannot take bookings. An optional reason helps customers understand why the date is unavailable. Existing appointments still need separate attention.'],
@@ -78,6 +83,13 @@
       ['Metrics', 'Tap a metric for its full explanation. Confirmed booking value represents service value on confirmed or completed bookings; it is not the same as verified cash collected.'],
       ['Charts', 'Swipe inside a monthly chart to see all months on a phone. Tap a bar or line point for its value. Tap a status or legend entry to inspect that part of the status mix. Details appear beside the relevant chart.'],
       ['Top tenants', 'The tenant table compares confirmed booking count and value. Scroll the table sideways where necessary; tapping a row reveals its details.']
+    ]],
+    'platform:consultations': ['Consultations', 'Manage both consultant calendars and share a single booking page.', [
+      ['Publish hours', 'Open Availability, select the days and times you can meet, and turn on Accept online bookings. You can also block individual dates or add a meeting link.'],
+      ['Share the page', 'Copy the client booking link. Clients can choose either consultant, the first available appointment, or a joint meeting.'],
+      ['Confirm a request', 'Open the request from your team email or the workspace. Create a Google Meet link in the prefilled Google Calendar event, paste the joining link into the request and select Confirm & email client.'],
+      ['Manage appointments', 'Open a booking to see the client’s details, leave internal notes, reschedule or switch hosts, and update the status.'],
+      ['Close out a consultation', 'Use Ready to close out after the meeting. Choose Lead or Lost, add an optional client message, then preview and send the follow-up.']
     ]],
     'platform:tenants': ['Tenants', 'Find a business and use the management actions authorized for your platform role.', [
       ['Search and inspect', 'Search by name or handle and open a tenant for more details. Verify its owner, status, theme and payment setup before changing anything.'],
