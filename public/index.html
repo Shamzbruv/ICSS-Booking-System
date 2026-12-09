@@ -120,7 +120,7 @@
 <header class="site-header"><nav class="shell navigation" aria-label="Main navigation">
   <a class="brand" href="/" aria-label="ICSS Bookings home"><img src="/favicon.png" width="44" height="44" alt=""><span>ICSS <strong>Bookings</strong><small>BY ICREATE SOLUTIONS &amp; SERVICES</small></span></a>
   <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primaryNav" aria-label="Open navigation">Menu <span aria-hidden="true">☰</span></button>
-  <div class="nav-links" id="primaryNav"><a href="#everything">Features</a><a href="#made-in-jamaica">Made in Jamaica</a><a href="#your-space">See your space</a><a href="#showcase">Who it’s for</a><a href="#pricing">Pricing</a><a href="/faq">FAQ</a><a href="/admin/login.html">Sign in</a><a class="button primary" href="/onboarding">Start free trial <span aria-hidden="true">↗</span></a></div>
+  <div class="nav-links" id="primaryNav"><a href="#everything">Features</a><a href="#online-shop">Online shop</a><a href="#made-in-jamaica">Made in Jamaica</a><a href="#your-space">See your space</a><a href="#showcase">Who it’s for</a><a href="#pricing">Pricing</a><a href="/faq">FAQ</a><a href="/admin/login.html">Sign in</a><a class="button primary" href="/onboarding">Start free trial <span aria-hidden="true">↗</span></a></div>
 </nav></header>
 <main id="main">
 <section class="shell hero">
@@ -158,6 +158,7 @@
       <button type="button" role="tab" id="tab-organised" aria-controls="panel-organised" aria-selected="false" tabindex="-1">🗂️ Stay organised</button>
       <button type="button" role="tab" id="tab-clients" aria-controls="panel-clients" aria-selected="false" tabindex="-1">💬 Keep clients happy</button>
       <button type="button" role="tab" id="tab-brand" aria-controls="panel-brand" aria-selected="false" tabindex="-1">✨ Look professional</button>
+      <button type="button" role="tab" id="tab-shop" aria-controls="panel-shop" aria-selected="false" tabindex="-1">🛍️ Sell products</button>
     </div>
 
     <div class="tour-panel" role="tabpanel" id="panel-booked" aria-labelledby="tab-booked">
@@ -204,8 +205,112 @@
       <article class="tour-card"><span class="tour-ico">🔍</span><h3>Found on Google</h3><p>Set your own Google title and description so clients searching for you find your booking site.</p></article>
       <article class="tour-card"><span class="tour-ico">🧪</span><h3>Try before you sign up</h3><p>Play with the full website builder right now — no account needed.</p><a class="text-link" href="/playground">Open the builder playground ↗</a></article>
     </div>
+    <div class="tour-panel" role="tabpanel" id="panel-shop" aria-labelledby="tab-shop" hidden>
+      <article class="tour-card is-new"><span class="tour-ico">🛍️</span><h3>An online shop on your website</h3><p>Sell the products that go with your service — hair, beard oil, gift cards, merch. Off until you switch it on.</p><a class="text-link" href="#online-shop">See how it works ↓</a></article>
+      <article class="tour-card is-new"><span class="tour-ico">🚌</span><h3>Jamaican delivery options</h3><p>Pickup, your own rider, Knutsford Express, bearer, ZipMail, Jamaica Post, Tara Courier or DHL/FedEx — each at the price you set.</p></article>
+      <article class="tour-card is-new"><span class="tour-ico">📷</span><h3>Photos, options &amp; stock</h3><p>Up to 8 photos per product, options like length or size with their own price, and stock that counts down by itself.</p></article>
+      <article class="tour-card is-new"><span class="tour-ico">🔔</span><h3>“New order — please fulfil”</h3><p>Every purchase sends you a phone alert and an email. Approve the payment, pack, send and mark it complete.</p></article>
+      <article class="tour-card is-new"><span class="tour-ico">📍</span><h3>Customers track their order</h3><p>They get an email at every step and a tracking page showing packing, waybill number, pickup details and delivery.</p></article>
+      <article class="tour-card is-new"><span class="tour-ico">💳</span><h3>Paid your way</h3><p>Fygaro, EasyPay, FAC, PayPal, Lynk, bank transfer, cash on pickup or cash on delivery — the same gateways as your bookings.</p></article>
+    </div>
   </div>
 </section>
+
+<section class="shop-section" id="online-shop"><div class="shell section">
+  <div class="shop-intro">
+    <div class="section-heading">
+      <span class="eyebrow">NEW · ONLINE SHOP</span>
+      <h2>Sell your products too.<br>Right on your website.</h2>
+      <p>The hairstylist who sells bundles and edge control. The barber with beard oil and shop tees. The caterer with pepper sauce, the photographer with prints, the mechanic with wiper blades. Add your products, choose how customers get them and how they pay. ICSS Bookings runs the cart, checkout, stock, order alerts and the customer’s tracking page for you.</p>
+    </div>
+    <aside class="shop-offcard" aria-label="The shop is off until you switch it on">
+      <div class="shop-offcard-switch" aria-hidden="true"><span></span></div>
+      <div><strong>Off until you switch it on</strong><p>Every account starts with the shop switched off, so your website stays exactly as it is. Turn it on when your products are ready, and switch it off again any time — a Shop page, cart and “From our shop” section appear and disappear with it. Your bookings are never affected.</p></div>
+    </aside>
+  </div>
+
+  <div class="shop-gallery" data-shop-gallery>
+    <div class="shop-gallery-steps" role="tablist" aria-label="How the online shop works">
+      <button type="button" role="tab" aria-selected="true" class="is-active" data-shot="0"><span>1</span><div><strong>Your shop page</strong><small>Categories, search, sale badges and “only 1 left” — in your template’s colours and fonts.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="1"><span>2</span><div><strong>Products with photos &amp; options</strong><small>Up to 8 photos. Options like length, size or shade, each with its own price and stock.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="2"><span>3</span><div><strong>Checkout with Jamaican delivery</strong><small>Customers pick pickup, Knutsford Express, bearer, ZipMail and more — at the prices you set.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="3"><span>4</span><div><strong>They pay your way</strong><small>Online by Fygaro, EasyPay, FAC or PayPal; Lynk or bank transfer with a screenshot; or cash.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="4"><span>5</span><div><strong>You’re alerted to fulfil it</strong><small>A phone alert and an email the moment someone buys. Every order in one list.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="5"><span>6</span><div><strong>Pack, send, complete</strong><small>Approve the payment, add the waybill number and mark it complete. The customer is emailed each step.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="6"><span>7</span><div><strong>The customer tracks it</strong><small>A live tracking page with progress, waybill, pickup address and hours.</small></div></button>
+    </div>
+    <figure class="shop-gallery-stage">
+      <div class="shop-gallery-frame" id="shopShotFrame" data-kind="desktop">
+        <div class="space-browser-bar" aria-hidden="true"><span></span><span></span><span></span><em id="shopShotUrl">icssbookings.com/blush-braids/shop</em></div>
+        <img id="shopShotImage" src="/images/shop/storefront.jpg" width="1280" height="800" alt="A salon’s shop page on ICSS Bookings with categories, search and products such as hair bundles and edge control, with sale and low-stock badges." decoding="async">
+      </div>
+      <figcaption id="shopShotCaption">Your Shop page sits in your website menu next to Home, About and Gallery, with a cart button that follows customers from page to page.</figcaption>
+    </figure>
+  </div>
+
+  <div class="shop-delivery">
+    <div class="shop-delivery-copy">
+      <span class="eyebrow">DELIVERY THE JAMAICAN WAY</span>
+      <h3>The ways Jamaica actually sends things.</h3>
+      <p>Switch on the options you use and set your own price and delivery time for each. Customers only see the ones you turn on, and they fill in exactly what that option needs: a street address and parish for couriers, the Knutsford office or bus park for collections, or nothing at all for pickup.</p>
+      <ul class="shop-checks">
+        <li>Your own price for every option, or free over an amount you choose</li>
+        <li>Free delivery over a set order total, and a minimum order if you need one</li>
+        <li>Add your own options, like “Weekend drop-off in Portmore”</li>
+        <li>Mark bulky or fragile items as pickup only</li>
+      </ul>
+    </div>
+    <ul class="shop-carriers" aria-label="Delivery options you can switch on">
+      <li><span aria-hidden="true">🏪</span><div><strong>In-store pickup</strong><small>Customer collects from you. Pay on collection if you allow it.</small></div><em>Free</em></li>
+      <li><span aria-hidden="true">🛵</span><div><strong>Local delivery (your rider)</strong><small>To their door in your area.</small></div><em>e.g. J$800</em></li>
+      <li><span aria-hidden="true">🚌</span><div><strong>Knutsford Express</strong><small>Collected at the Knutsford office they choose.</small></div><em>e.g. J$1,000</em></li>
+      <li><span aria-hidden="true">🚐</span><div><strong>Bearer (bus / route taxi)</strong><small>Sent with a bearer to an agreed bus park or stop.</small></div><em>e.g. J$700</em></li>
+      <li><span aria-hidden="true">📮</span><div><strong>ZipMail</strong><small>Jamaica Post’s express courier to their address.</small></div><em>e.g. J$900</em></li>
+      <li><span aria-hidden="true">✉️</span><div><strong>Jamaica Post</strong><small>Regular parcel post island-wide.</small></div><em>e.g. J$500</em></li>
+      <li><span aria-hidden="true">📦</span><div><strong>Tara Courier</strong><small>Door-to-door courier.</small></div><em>e.g. J$1,200</em></li>
+      <li><span aria-hidden="true">✈️</span><div><strong>DHL / FedEx</strong><small>For customers overseas.</small></div><em>e.g. J$9,500</em></li>
+    </ul>
+  </div>
+
+  <div class="shop-flow">
+    <div class="shop-flow-head"><span class="eyebrow">WHEN SOMEONE BUYS</span><h3>From “new order” to “delivered”, step by step.</h3></div>
+    <ol class="shop-flow-steps">
+      <li><strong>Order placed</strong><p>The customer gets an order summary and invoice by email. Stock is held for them so nobody else can buy the last one.</p></li>
+      <li><strong>You’re alerted</strong><p>Phone alert plus an email: “New order #1006 — please fulfil”, with the items, delivery details and payment screenshot attached.</p></li>
+      <li><strong>Payment checked</strong><p>Online payments confirm the order. Lynk and bank transfers wait for you to approve the screenshot. Unpaid online orders can release their stock after a time you set.</p></li>
+      <li><strong>Packed &amp; sent</strong><p>Tap “Start packing”, then “Ready for pickup” or “Mark as sent” with the Knutsford waybill or tracking number.</p></li>
+      <li><strong>Completed</strong><p>Mark it complete when they have it. Cash orders are marked paid at the same time. Every step is logged with who did it.</p></li>
+    </ol>
+    <div class="shop-flow-shots">
+      <figure><img src="/images/shop/admin-orders.jpg" width="1360" height="860" loading="lazy" decoding="async" alt="The ICSS Bookings dashboard Shop page with orders to fulfil, payments to verify, sales today and a list of orders by status."><figcaption>All your orders in one place, filtered by what needs doing.</figcaption></figure>
+      <figure><img src="/images/shop/admin-verify.jpg" width="1360" height="860" loading="lazy" decoding="async" alt="An order waiting for its bank transfer screenshot to be checked, with Payment received and Reject payment buttons."><figcaption>Check a Lynk or bank-transfer screenshot and approve it in one tap.</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="shop-flow-shots shop-product-shots">
+    <figure><img src="/images/shop/admin-product.jpg" width="1360" height="860" loading="lazy" decoding="async" alt="The product editor in the ICSS Bookings dashboard with a cover photo, Add photos button, name, category, description, price, was-price and stock tracking."><figcaption>Add a product in a minute: photos from your phone, price, sale price, stock and options.</figcaption></figure>
+    <figure><img src="/images/shop/featured.jpg" width="1280" height="697" loading="lazy" decoding="async" alt="A “From our shop — Take it home with you” section on a salon home page showing four featured products with Add to cart buttons."><figcaption>Featured products appear on your home page, so clients who came to book see them too.</figcaption></figure>
+  </div>
+  <div class="shop-features">
+    <article><span aria-hidden="true">📷</span><h4>Your own photos</h4><p>Upload up to 8 photos per product from your phone. They’re resized for you, and the first one is the cover.</p></article>
+    <article><span aria-hidden="true">🎚️</span><h4>Options &amp; prices</h4><p>Lengths, sizes, shades or amounts, each with its own price and stock. Add a “was” price to show a sale.</p></article>
+    <article><span aria-hidden="true">📦</span><h4>Stock that keeps itself</h4><p>Stock counts down with every order and comes back if an order is cancelled. Sold-out items can’t be oversold.</p></article>
+    <article><span aria-hidden="true">⚠️</span><h4>Low-stock alerts</h4><p>Get a phone alert when a product is running low, and again when it sells out.</p></article>
+    <article><span aria-hidden="true">🏠</span><h4>Featured on your home page</h4><p>Your featured products appear in a “From our shop” section on your home page. You can turn it off.</p></article>
+    <article><span aria-hidden="true">☎️</span><h4>WhatsApp &amp; walk-in sales</h4><p>Record sales you make in person or over WhatsApp, so your stock and sales stay correct in one place.</p></article>
+    <article><span aria-hidden="true">🧾</span><h4>Invoices &amp; receipts</h4><p>Every order gets a branded PDF invoice, which becomes a receipt once it’s paid. Download any order’s invoice.</p></article>
+    <article><span aria-hidden="true">📊</span><h4>Sales at a glance</h4><p>Sales today and this month, orders by status and an Excel-ready CSV export for your accountant.</p></article>
+    <article><span aria-hidden="true">↩️</span><h4>Fair for customers</h4><p>Customers agree to your returns policy at checkout and can cancel themselves before you start packing.</p></article>
+  </div>
+
+  <div class="shop-try">
+    <div><span class="eyebrow">SEE IT WITH YOUR TEMPLATE</span><h3>Preview the shop in any of the 20 templates.</h3><p>Every template preview has an online shop switch. Pick your industry to open a working shop with sample products in that template’s style, then add to cart and go through checkout yourself. Nothing is charged.</p></div>
+    <form class="shop-try-form" id="shopTryForm">
+      <label class="space-field"><span>Industry template</span><select id="shopTryTemplate" aria-label="Template to preview with a shop"></select></label>
+      <a class="button primary" id="shopTryLink" href="/demo/hairdresser/shop?shop=1" target="_blank" rel="noopener">Open the shop preview ↗</a>
+    </form>
+  </div>
+</div></section>
 
 <section class="shell section day-section" id="a-day">
   <div class="section-heading"><span class="eyebrow">WHAT IT'S ACTUALLY LIKE</span><h2>A day with ICSS Bookings.</h2><p>Here's how a normal day goes for a Kingston barbershop running on ICSS Bookings.</p></div>
@@ -214,6 +319,7 @@
     <li><time>8:15 am</time><div><strong>A deposit comes in by Lynk</strong><p>Kemar booked last night and uploaded his Lynk screenshot. You tap Approve — confirmed, invoice sent.</p></div></li>
     <li><time>8:30 am</time><div><strong>A heads-up before every client</strong><p>“Up next at 9:00: Andre — Skin fade.” No more checking the book.</p></div></li>
     <li><time>12:40 pm</time><div><strong>A client reschedules themselves</strong><p>Sasha's shift changed. She picks Thursday at 2:00 from her email link. Your calendar updates, and you didn't have to reply to a single message.</p></div></li>
+    <li><time>2:10 pm</time><div><strong>A sale while you're cutting</strong><p>Someone in MoBay buys a beard kit and pays by Fygaro. Your phone buzzes: “New order #1042 — please fulfil.” You send it by Knutsford Express on your break and add the waybill number. They get an email with it.</p></div></li>
     <li><time>3:00 pm</time><div><strong>A walk-in calls</strong><p>You book them in from the dashboard in 20 seconds. They get the same confirmation and invoice as everyone else.</p></div></li>
     <li><time>6:30 pm</time><div><strong>Reviews roll in</strong><p>Today's clients are invited to review you. Five stars appear on your website by dinner.</p></div></li>
     <li><time>11:20 pm</time><div><strong>An after-hours request</strong><p>A client asks for 7:00 am Saturday, outside your normal hours, with your after-hours fee. You'll decide in the morning.</p></div></li>
@@ -244,6 +350,7 @@
       <li>Handwritten or no invoices</li>
       <li>Double-bookings when two people say yes</li>
       <li>Clients can't reach you after hours</li>
+      <li>Selling products in the DMs and losing track of who paid</li>
     </ul></div>
     <div class="compare-col compare-after"><h3>With ICSS Bookings</h3><ul>
       <li>Clients see your open times and book themselves, 24/7</li>
@@ -252,6 +359,7 @@
       <li>A branded invoice for every booking, automatically</li>
       <li>Every slot checked live, so double-booking can't happen</li>
       <li>After-hours requests you approve when it suits you</li>
+      <li>An online shop with delivery, payments and order tracking built in</li>
     </ul></div>
   </div>
 </section>
@@ -266,7 +374,7 @@
 <article class="feature-card"><span class="feature-icon" aria-hidden="true">06</span><h3>Connect your calendar</h3><p>Connect a supported Google or Microsoft calendar to keep appointments alongside the rest of your schedule.</p></article>
 </div></section>
 <section class="shell section space-section" id="your-space">
-  <div class="section-heading"><span class="eyebrow">SEE YOUR SPACE</span><h2>Your business, your website.<br>Live, right now.</h2><p>Pick your industry, type your business name and choose a colour. This is a real, working website, the same one your clients will use.</p></div>
+  <div class="section-heading"><span class="eyebrow">SEE YOUR SPACE</span><h2>Your business, your website.<br>Live, right now.</h2><p>Pick your industry, type your business name and choose a colour. Switch on the online shop to see products, a cart and checkout in your style. This is a real, working website, the same one your clients will use.</p></div>
   <div class="space-layout">
     <form class="space-controls" id="spaceControls" aria-label="Preview your website">
       <label class="space-field"><span>Business name</span><input type="text" id="spaceName" maxlength="40" placeholder="e.g. Kingston Cuts" autocomplete="organization"></label>
@@ -307,9 +415,10 @@
       </fieldset>
       <fieldset class="space-field"><legend>Page</legend>
         <div class="space-tabs" id="spacePages">
-          <button type="button" class="is-active" data-page="">Home</button><button type="button" data-page="about">About</button><button type="button" data-page="gallery">Gallery</button><button type="button" data-page="book">Book</button>
+          <button type="button" class="is-active" data-page="">Home</button><button type="button" data-page="about">About</button><button type="button" data-page="gallery">Gallery</button><button type="button" data-page="book">Book</button><button type="button" data-page="shop" id="spaceShopTab" hidden>Shop</button>
         </div>
       </fieldset>
+      <label class="space-toggle"><input type="checkbox" id="spaceShop"><span class="space-toggle-ui" aria-hidden="true"></span><span><strong>Show an online shop</strong><small>Add sample products, a cart and checkout to this preview.</small></span></label>
       <div class="space-actions">
         <a class="button primary" id="spacePlayground" href="/playground">Customise everything ↗</a>
         <a class="button secondary" href="/onboarding">Start free trial</a>
@@ -328,7 +437,8 @@
   </div>
 </section>
 <section class="solutions-section" id="showcase"><div class="shell section"><div class="section-heading"><span class="eyebrow">YOUR INDUSTRY. YOUR STYLE.</span><h2>Built for businesses<br>that make time for people.</h2><p>Explore 20 website templates for businesses across Jamaica. Choose an industry to preview its complete website, then make it your own.</p></div>
-<div class="industry-grid">
+<label class="space-toggle showcase-toggle"><input type="checkbox" id="showcaseShop"><span class="space-toggle-ui" aria-hidden="true"></span><span><strong>Preview each template with an online shop</strong><small>Opens the template’s Shop page with sample products you can add to cart.</small></span></label>
+<div class="industry-grid" id="industryGrid">
 <a href="/demo/hairdresser"><span aria-hidden="true">✂</span><div><h3>Hair salons</h3><p>Cuts, colour, styling and treatments</p><small>Preview template</small></div><b aria-hidden="true">↗</b></a>
 <a href="/demo/barber"><span aria-hidden="true">✂</span><div><h3>Barbers</h3><p>Haircuts, beard trims and grooming</p><small>Preview template</small></div><b aria-hidden="true">↗</b></a>
 <a href="/demo/nail-tech"><span aria-hidden="true">✧</span><div><h3>Nail technicians</h3><p>Manicures, pedicures and nail art</p><small>Preview template</small></div><b aria-hidden="true">↗</b></a>
@@ -351,8 +461,8 @@
 <a href="/demo/universal"><span aria-hidden="true">◇</span><div><h3>Any service business</h3><p>A flexible website for your business</p><small>Preview template</small></div><b aria-hidden="true">↗</b></a>
 </div></div></section>
 <section class="shell section"><div class="section-heading"><span class="eyebrow">FROM SIGNUP TO YOUR NEXT CLIENT</span><h2>A straightforward start.</h2></div><div class="steps-grid"><article><span>01</span><h3>Create your account</h3><p>Tell us about your business and start your seven-day trial.</p></article><article><span>02</span><h3>Make it your own</h3><p>Pick a template, then design your pages, add photos or video, and connect your payment gateway.</p></article><article><span>03</span><h3>Publish and share</h3><p>Press Publish, share your website link and start taking bookings.</p></article></div></section>
-<section class="shell section pricing-section" id="pricing"><div class="pricing-copy"><span class="eyebrow">CLEAR PRICING</span><h2>Your business deserves<br>a professional front door.</h2><p>Try ICSS Bookings free for seven days, then continue with a monthly subscription.</p><a class="text-link" href="https://wa.me/18765857469">Have questions? Talk to us ↗</a></div><div class="price-card"><span class="eyebrow">ICSS BOOKINGS</span><h3>One monthly subscription.</h3><div class="price">$31.67 <span>USD / month</span></div><p>7-day free trial · Cancel anytime</p><ul><li>Multi-page website with live builder &amp; 20 templates</li><li>Deposits via Lynk, Fygaro, EasyPay, FAC, PayPal &amp; bank transfer</li><li>Branded PDF invoices for every booking</li><li>After-hours booking requests with optional fee</li><li>Client self-service rescheduling &amp; cancellation</li><li>Phone alerts, morning agenda &amp; appointment heads-ups</li><li>Verified client reviews on your website</li><li>Staff logins, phone bookings &amp; calendar sync</li><li>Email &amp; WhatsApp confirmations</li></ul><a class="button primary" href="/onboarding">Start your free trial ↗</a><small>Subscription checkout is through PayPal. Review the <a href="/terms">terms and billing policies</a> before signing up.</small></div></section>
-<section class="shell section faq-section"><div class="section-heading"><span class="eyebrow">A FEW THINGS TO KNOW</span><h2>Questions? Let’s clear them up.</h2></div><div class="faq-list"><details><summary>Do I need to know how to code?</summary><p>No. Choose a theme, add your services and use the dashboard to manage your page and appointments.</p></details><details><summary>Can my clients book from their phone?</summary><p>Yes. Your booking page works on phones, tablets and desktop browsers, so clients can book wherever they find your link.</p></details><details><summary>Can clients pay a deposit when they book?</summary><p>Yes. For each service you choose no payment, a deposit (fixed or percentage) or full payment. Clients can pay through Lynk, Fygaro, EasyPay, First Atlantic Commerce / PowerTranz, PayPal or bank transfer — whichever you switch on.</p></details><details><summary>Do my clients get an invoice?</summary><p>Yes. Every booking gets a branded PDF invoice with your logo, the service, the appointment, payments received and the balance due. It's attached to the confirmation email, and you can download it any time from your dashboard.</p></details><details><summary>What if a client wants a time outside my hours?</summary><p>Turn on after-hours requests and clients can ask for a time outside your normal schedule. You can add an after-hours fee, and nothing is booked until you approve it.</p></details><details><summary>Can clients reschedule or cancel themselves?</summary><p>Yes. Every confirmation email has a “Manage my booking” link. You decide the rules: how close to the appointment changes stop, how many reschedules are allowed, and whether you approve each new time. Clients always give a reason.</p></details><details><summary>Is it really made in Jamaica?</summary><p>Yes. ICSS Bookings is designed, built and supported in Jamaica by iCreate Solutions &amp; Services — with Jamaican payment options, JMD pricing and local support built in.</p></details><details><summary>What happens after the free trial?</summary><p>Your subscription continues at US$31.67 per month under the billing terms you accept at checkout. Cancel before renewal if you don’t want to continue.</p></details><details><summary>Can I get help setting things up?</summary><p>Reach iCreate Solutions &amp; Services by <a href="https://wa.me/18765857469">WhatsApp at 876-585-7469</a> or <a href="mailto:icreatesolutions.ja@gmail.com">icreatesolutions.ja@gmail.com</a>.</p></details></div><a class="text-link" href="/faq">Read the full FAQ ↗</a></section>
+<section class="shell section pricing-section" id="pricing"><div class="pricing-copy"><span class="eyebrow">CLEAR PRICING</span><h2>Your business deserves<br>a professional front door.</h2><p>Try ICSS Bookings free for seven days, then continue with a monthly subscription.</p><a class="text-link" href="https://wa.me/18765857469">Have questions? Talk to us ↗</a></div><div class="price-card"><span class="eyebrow">ICSS BOOKINGS</span><h3>One monthly subscription.</h3><div class="price">$31.67 <span>USD / month</span></div><p>7-day free trial · Cancel anytime</p><ul><li>Multi-page website with live builder &amp; 20 templates</li><li>Online shop with Jamaican delivery options &amp; order tracking</li><li>Deposits via Lynk, Fygaro, EasyPay, FAC, PayPal &amp; bank transfer</li><li>Branded PDF invoices for every booking</li><li>After-hours booking requests with optional fee</li><li>Client self-service rescheduling &amp; cancellation</li><li>Phone alerts, morning agenda &amp; appointment heads-ups</li><li>Verified client reviews on your website</li><li>Staff logins, phone bookings &amp; calendar sync</li><li>Email &amp; WhatsApp confirmations</li></ul><a class="button primary" href="/onboarding">Start your free trial ↗</a><small>Subscription checkout is through PayPal. Review the <a href="/terms">terms and billing policies</a> before signing up.</small></div></section>
+<section class="shell section faq-section"><div class="section-heading"><span class="eyebrow">A FEW THINGS TO KNOW</span><h2>Questions? Let’s clear them up.</h2></div><div class="faq-list"><details><summary>Do I need to know how to code?</summary><p>No. Choose a theme, add your services and use the dashboard to manage your page and appointments.</p></details><details><summary>Can my clients book from their phone?</summary><p>Yes. Your booking page works on phones, tablets and desktop browsers, so clients can book wherever they find your link.</p></details><details><summary>Can clients pay a deposit when they book?</summary><p>Yes. For each service you choose no payment, a deposit (fixed or percentage) or full payment. Clients can pay through Lynk, Fygaro, EasyPay, First Atlantic Commerce / PowerTranz, PayPal or bank transfer — whichever you switch on.</p></details><details><summary>Do my clients get an invoice?</summary><p>Yes. Every booking gets a branded PDF invoice with your logo, the service, the appointment, payments received and the balance due. It's attached to the confirmation email, and you can download it any time from your dashboard.</p></details><details><summary>Can I sell products, not just bookings?</summary><p>Yes. Switch on the online shop to sell products on your website: hair, beauty and grooming products, merch, gift cards, prints and more. Add photos, options like size or length, and stock. Choose which delivery options you offer (pickup, your own rider, Knutsford Express, bearer, ZipMail, Jamaica Post, Tara Courier or DHL/FedEx) and set your own price for each. Customers pay with the gateways you already use. You get a phone alert and an email for every order, and you mark it packed, sent and complete as you go. The shop is off until you switch it on, so your website doesn’t change unless you want it to.</p></details><details><summary>What if a client wants a time outside my hours?</summary><p>Turn on after-hours requests and clients can ask for a time outside your normal schedule. You can add an after-hours fee, and nothing is booked until you approve it.</p></details><details><summary>Can clients reschedule or cancel themselves?</summary><p>Yes. Every confirmation email has a “Manage my booking” link. You decide the rules: how close to the appointment changes stop, how many reschedules are allowed, and whether you approve each new time. Clients always give a reason.</p></details><details><summary>Is it really made in Jamaica?</summary><p>Yes. ICSS Bookings is designed, built and supported in Jamaica by iCreate Solutions &amp; Services — with Jamaican payment options, JMD pricing and local support built in.</p></details><details><summary>What happens after the free trial?</summary><p>Your subscription continues at US$31.67 per month under the billing terms you accept at checkout. Cancel before renewal if you don’t want to continue.</p></details><details><summary>Can I get help setting things up?</summary><p>Reach iCreate Solutions &amp; Services by <a href="https://wa.me/18765857469">WhatsApp at 876-585-7469</a> or <a href="mailto:icreatesolutions.ja@gmail.com">icreatesolutions.ja@gmail.com</a>.</p></details></div><a class="text-link" href="/faq">Read the full FAQ ↗</a></section>
 <section class="shell closing"><div><span class="eyebrow">READY WHEN YOU ARE</span><h2>Make your next<br>first impression count.</h2><p class="closing-note">Join the businesses across Jamaica booking smarter with the first booking system made by a Jamaican.</p></div><div class="closing-actions"><a class="button primary" href="/onboarding">Start your 7-day free trial ↗</a><a class="button secondary" href="/playground">Try the builder first</a></div></section>
 </main>
 <footer class="shell footer"><div><a class="brand" href="/"><img src="/favicon.png" width="40" height="40" alt=""><span>ICSS <strong>Bookings</strong><small>BY ICREATE SOLUTIONS &amp; SERVICES</small></span></a><p>The first booking system made by a Jamaican.<br>By <a href="https://icreatesolutionsandservices.com">iCreate Solutions &amp; Services</a>.</p></div><div><strong>Explore</strong><a href="#everything">Everything included</a><a href="#made-in-jamaica">Made in Jamaica</a><a href="/playground">Builder playground</a><a href="#pricing">Pricing</a><a href="/faq">FAQ</a><a href="/terms">Terms &amp; policies</a><a href="/admin/login.html">Sign in</a></div><div><strong>Get in touch</strong><a href="https://wa.me/18765857469">WhatsApp: 876-585-7469</a><a href="mailto:icreatesolutions.ja@gmail.com">icreatesolutions.ja@gmail.com</a><span>© <span id="year">2026</span> iCreate Solutions &amp; Services</span></div></footer>

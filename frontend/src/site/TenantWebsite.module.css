@@ -339,3 +339,20 @@
 
 .site[data-site-editing='true'] [data-site-global] { cursor: pointer; }
 .site[data-site-editing='true'] [data-site-global]:hover { outline: 2px dashed #22d3ee; outline-offset: 3px; }
+
+/* ── Online shop: nav cart, legacy bar, demo toggle ─────────────────────── */
+.navCart { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: 0.92; transition: opacity .2s, transform .2s; }
+.navCart:hover { opacity: 1; transform: translateY(-1px); }
+.navCartCount { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--site-primary); color: var(--site-primary-text); font-size: 0.7rem; font-weight: 800; line-height: 1; box-shadow: 0 0 0 2px var(--site-bg); }
+.legacyShopBar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: var(--site-surface); border-bottom: 1px solid var(--site-border); color: var(--site-text); }
+.legacyShopBar a { color: inherit; font-weight: 700; text-decoration: none; }
+.demoShopToggle { position: fixed; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 70; display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 18px 0 12px; border: 0; border-radius: 999px; background: #111; color: #fff; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3); font: 600 0.88rem/1.2 system-ui, sans-serif; cursor: pointer; }
+.demoShopToggleOn { background: #0f5132; }
+.demoSwitch { position: relative; width: 38px; height: 22px; border-radius: 99px; background: rgba(255, 255, 255, 0.25); transition: background .2s; }
+.demoSwitch span { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.demoShopToggleOn .demoSwitch { background: #22c55e; }
+.demoShopToggleOn .demoSwitch span { transform: translateX(16px); }
+@media (max-width: 800px) {
+  .demoShopToggle { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 70px); font-size: 0.8rem; }
+  .navCart { width: 40px; height: 40px; }
+}

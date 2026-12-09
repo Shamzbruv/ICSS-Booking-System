@@ -929,6 +929,111 @@ async function runMigrations(client) {
         )
     `);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id)`);
+
+    // ── Online shop: products, orders, delivery ───────────────────────────────
+    await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS shop_settings JSONB DEFAULT '{}'::jsonb`);
+    await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS shop_order_seq INTEGER NOT NULL DEFAULT 1000`);
+    await client.query(`
+        CREATE TABLE IF NOT EXISTS products (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            description TEXT,
+            category TEXT,
+            price NUMERIC(12,2) NOT NULL DEFAULT 0,
+            compare_at_price NUMERIC(12,2),
+            currency TEXT NOT NULL DEFAULT 'JMD',
+            images JSONB NOT NULL DEFAULT '[]'::jsonb,
+            sku TEXT,
+            track_inventory BOOLEAN NOT NULL DEFAULT true,
+            stock_quantity INTEGER,
+            low_stock_threshold INTEGER NOT NULL DEFAULT 3,
+            variant_label TEXT,
+            variants JSONB NOT NULL DEFAULT '[]'::jsonb,
+            max_per_order INTEGER NOT NULL DEFAULT 0,
+            active BOOLEAN NOT NULL DEFAULT true,
+            featured BOOLEAN NOT NULL DEFAULT false,
+            pickup_only BOOLEAN NOT NULL DEFAULT false,
+            archived BOOLEAN NOT NULL DEFAULT false,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            low_stock_alerted_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_products_tenant ON products(tenant_id, archived, active)`);
+    await client.query(`
+        CREATE TABLE IF NOT EXISTS shop_orders (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            order_number INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'confirmed',
+            payment_mode TEXT NOT NULL DEFAULT 'none',
+            payment_status TEXT NOT NULL DEFAULT 'unpaid',
+            payment_reference TEXT,
+            receipt_image TEXT,
+            customer_name TEXT NOT NULL,
+            customer_email TEXT,
+            customer_phone TEXT NOT NULL,
+            delivery_key TEXT NOT NULL,
+            delivery_label TEXT NOT NULL,
+            delivery_kind TEXT NOT NULL,
+            delivery_fee NUMERIC(12,2) NOT NULL DEFAULT 0,
+            delivery_address JSONB NOT NULL DEFAULT '{}'::jsonb,
+            subtotal NUMERIC(12,2) NOT NULL DEFAULT 0,
+            total NUMERIC(12,2) NOT NULL DEFAULT 0,
+            currency TEXT NOT NULL DEFAULT 'JMD',
+            customer_note TEXT,
+            staff_note TEXT,
+            tracking_number TEXT,
+            tracking_url TEXT,
+            cancel_reason TEXT,
+            cancelled_by TEXT,
+            stock_released BOOLEAN NOT NULL DEFAULT false,
+            terms_accepted_at TIMESTAMPTZ,
+            source TEXT NOT NULL DEFAULT 'online',
+            paid_at TIMESTAMPTZ,
+            fulfilled_at TIMESTAMPTZ,
+            completed_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            updated_at TIMESTAMPTZ DEFAULT NOW(),
+            UNIQUE (tenant_id, order_number)
+        )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_shop_orders_tenant_created ON shop_orders(tenant_id, created_at DESC)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_shop_orders_tenant_status ON shop_orders(tenant_id, status)`);
+    await client.query(`
+        CREATE TABLE IF NOT EXISTS shop_order_items (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            order_id UUID NOT NULL REFERENCES shop_orders(id) ON DELETE CASCADE,
+            tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            product_id UUID REFERENCES products(id) ON DELETE SET NULL,
+            variant_id TEXT,
+            name TEXT NOT NULL,
+            variant_label TEXT,
+            sku TEXT,
+            unit_price NUMERIC(12,2) NOT NULL,
+            quantity INTEGER NOT NULL,
+            line_total NUMERIC(12,2) NOT NULL,
+            image_url TEXT
+        )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_shop_order_items_order ON shop_order_items(order_id)`);
+    await client.query(`
+        CREATE TABLE IF NOT EXISTS shop_order_events (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            order_id UUID NOT NULL REFERENCES shop_orders(id) ON DELETE CASCADE,
+            tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+            actor TEXT NOT NULL DEFAULT 'system',
+            actor_user_id UUID,
+            from_status TEXT,
+            to_status TEXT,
+            note TEXT,
+            customer_notified BOOLEAN NOT NULL DEFAULT false,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_shop_order_events_order ON shop_order_events(order_id, created_at)`);
 }
 
 module.exports = { query, transaction, initDatabase, getPool };

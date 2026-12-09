@@ -49,6 +49,14 @@
       ['Calendar subscription', 'Use the calendar subscription controls to follow appointments in a calendar application. Treat the subscription link as private. Changes may take time to appear depending on the calendar app refresh cycle.'],
       ['Save and verify', 'Each settings area may have its own Save action. After saving, check the public booking flow to confirm that the schedule and payment options match your intention.']
     ]],
+    'shop.html': ['Shop', 'Sell products on your website, choose how customers receive them, and fulfil every order.', [
+      ['Off until you switch it on', 'Your shop starts switched off, so your website is unchanged. Add products, choose delivery options and payment methods, then switch the shop on in Delivery, payments & settings. Switch it off at any time and the Shop page and cart disappear again.', '#set_enabled'],
+      ['Products', 'Add photos (the first is the cover), a price, an optional was-price for sales, options such as length or size with their own price and stock, and how many you have. Hidden products stay saved but are not shown to customers.', '#productList'],
+      ['Delivery options', 'Switch on pickup, your own rider, Knutsford Express, bearer (bus or route taxi), ZipMail, Jamaica Post, Tara Courier or DHL/FedEx, and set your own price and delivery time for each. You can also add your own options and offer free delivery over an amount.', '#deliveryList'],
+      ['Payments', 'Customers can pay with the gateways you already connected for bookings (Fygaro, EasyPay, FAC, Lynk, bank transfer, PayPal) or with cash on pickup / delivery. Screenshot payments arrive as Payment to verify.', '#paymentList'],
+      ['Fulfilling orders', 'New orders send you a phone alert and an email. Open an order to approve the payment, start packing, mark it ready for pickup or sent (with a waybill number), and complete it. Each step emails the customer and updates their tracking page.', '#orderList'],
+      ['Walk-in and phone sales', 'Use Record a sale for WhatsApp, phone or in-store orders so stock stays correct and every sale is in one list. Export CSV downloads your orders for accounting.', '#recordSaleBtn']
+    ]],
     'invoices.html': ['Invoices', 'Style your business invoices and download copies associated with bookings.', [
       ['Invoice appearance', 'Tenant administrators can set the business name, registration, address, contact details, colours, logo, payment instructions and footer. Other roles may have different permissions.', '#invoiceDesign'],
       ['Logo and preview', 'Upload a PNG or JPG up to 1 MB. Use Download sample PDF to inspect the appearance, then Save invoice style to use it for new invoices.', '#invPreview'],

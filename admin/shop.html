@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ICSS Admin — Shop</title>
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/css/global-theme.css">
+    <link rel="stylesheet" href="css/admin.css">
+    <link rel="manifest" href="/admin/manifest.webmanifest">
+    <meta name="theme-color" content="#7e22ce">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ICSS Bookings">
+    <link rel="apple-touch-icon" href="/admin/icons/apple-touch-icon-v2.png">
+    <script src="/admin/js/pwa.js" defer></script>
+<link rel="stylesheet" href="/css/mobile-navigation.css">
+<link rel="stylesheet" href="/css/page-help.css">
+<link rel="stylesheet" href="css/shop.css">
+</head>
+<body>
+
+
+
+<!-- Mobile hamburger -->
+<button class="hamburger" id="hamburgerBtn" aria-label="Open menu"><span></span><span></span><span></span></button>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+              <img src="./favicon.png" alt="ICSS Icon" style="width: 36px; height: 36px; border-radius: 8px; object-fit: contain;">
+              <div style="display: flex; flex-direction: column; justify-content: center;">
+                <span style="font-family: 'Clash Display', sans-serif; font-weight: 700; font-size: 1.2rem; background: linear-gradient(135deg, var(--primary), var(--primary-dim)); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1;">ICSS</span>
+                <span style="font-size: 0.45rem; letter-spacing: 1px; color: var(--text-dim); font-weight: 600; line-height: 1; margin-top: 2px;">BOOKING MANAGEMENT</span>
+              </div>
+            </div>
+        <div class="brand-text">
+            <span class="brand-name" id="tenantName">Booking System</span>
+            <span class="brand-plan" id="tenantPlan"></span>
+        </div>
+    </div>
+    <nav class="sidebar-nav">
+        <a href="index.html" class="nav-item"><span class="nav-icon">⬛</span> Dashboard</a>
+        <a href="bookings.html" class="nav-item"><span class="nav-icon">📅</span> Bookings</a>
+        <a href="availability.html" class="nav-item"><span class="nav-icon">🗓️</span> Availability</a>
+        <a href="settings.html" class="nav-item"><span class="nav-icon">⚙️</span> Settings</a>
+        <a href="customize.html" class="nav-item"><span class="nav-icon">🎨</span> Website Builder</a>
+        <a href="services.html" class="nav-item"><span class="nav-icon">📦</span> Services</a>
+        <a href="shop.html" class="nav-item active"><span class="nav-icon">🛍️</span> Shop</a>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar" id="userAvatar">?</div>
+            <div><div class="user-name" id="userName">—</div><div class="user-role" id="userRole">—</div></div>
+        </div>
+        <button class="logout-btn" type="button">Sign Out</button>
+    </div>
+</aside>
+
+<main class="main-content shop-admin">
+<header class="page-header">
+  <div>
+    <h1 class="page-title">Shop</h1>
+    <p class="page-subtitle">Sell products on your website, choose how customers get them, and fulfil every order from here.</p>
+  </div>
+  <div class="shop-header-actions">
+    <a class="btn btn-secondary" id="viewShopLink" href="#" target="_blank" rel="noopener">View my shop ↗</a>
+    <button class="btn btn-primary" type="button" id="addProductBtn">+ Add product</button>
+  </div>
+</header>
+
+<section class="shop-off-banner" id="shopOffBanner" hidden>
+  <div>
+    <h2>Your shop is switched off</h2>
+    <p>Nothing changes on your website until you turn it on. Add your products, choose your delivery options and payment methods, then switch the shop on when you’re ready.</p>
+  </div>
+  <button class="btn btn-primary" type="button" id="setupShopBtn">Set up my shop</button>
+</section>
+
+<section class="shop-stats" id="shopStats" aria-label="Shop summary">
+  <button type="button" class="shop-stat" data-filter="confirmed"><span class="shop-stat-value" id="statToFulfil">—</span><span class="shop-stat-label">To fulfil</span></button>
+  <button type="button" class="shop-stat shop-stat-warn" data-filter="payment_review"><span class="shop-stat-value" id="statReview">—</span><span class="shop-stat-label">Payments to verify</span></button>
+  <button type="button" class="shop-stat" data-filter="pending_payment"><span class="shop-stat-value" id="statAwaiting">—</span><span class="shop-stat-label">Awaiting payment</span></button>
+  <div class="shop-stat"><span class="shop-stat-value" id="statToday">—</span><span class="shop-stat-label">Sales today</span></div>
+  <div class="shop-stat"><span class="shop-stat-value" id="statMonth">—</span><span class="shop-stat-label" id="statMonthLabel">This month</span></div>
+</section>
+<div class="shop-lowstock" id="lowStockBar" hidden></div>
+
+<nav class="shop-tabs" role="tablist" aria-label="Shop sections">
+  <button type="button" role="tab" class="shop-tab active" data-tab="orders" aria-selected="true">Orders <span class="shop-tab-count" id="ordersTabCount"></span></button>
+  <button type="button" role="tab" class="shop-tab" data-tab="products" aria-selected="false">Products <span class="shop-tab-count" id="productsTabCount"></span></button>
+  <button type="button" role="tab" class="shop-tab" data-tab="settings" aria-selected="false">Delivery, payments &amp; settings</button>
+</nav>
+
+<section class="shop-panel" id="panel-orders" role="tabpanel">
+  <div class="shop-toolbar">
+    <div class="shop-filters" id="orderFilters">
+      <button type="button" class="shop-chip active" data-status="open">Open</button>
+      <button type="button" class="shop-chip" data-status="payment_review">Payment to verify</button>
+      <button type="button" class="shop-chip" data-status="pending_payment">Awaiting payment</button>
+      <button type="button" class="shop-chip" data-status="confirmed">To fulfil</button>
+      <button type="button" class="shop-chip" data-status="processing">Packing</button>
+      <button type="button" class="shop-chip" data-status="ready_for_pickup">Ready for pickup</button>
+      <button type="button" class="shop-chip" data-status="shipped">Sent</button>
+      <button type="button" class="shop-chip" data-status="completed">Completed</button>
+      <button type="button" class="shop-chip" data-status="cancelled">Cancelled</button>
+      <button type="button" class="shop-chip" data-status="all">All</button>
+    </div>
+    <div class="shop-toolbar-right">
+      <input type="search" id="orderSearch" class="shop-search" placeholder="Search name, phone, order #" aria-label="Search orders">
+      <button type="button" class="btn btn-secondary btn-sm" id="recordSaleBtn">+ Record a sale</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="exportOrdersBtn">Export CSV</button>
+    </div>
+  </div>
+  <div id="orderList" class="shop-orders" aria-live="polite"></div>
+  <div class="shop-pager"><button type="button" class="btn btn-secondary btn-sm" id="ordersPrev">Previous</button><span id="ordersPageInfo"></span><button type="button" class="btn btn-secondary btn-sm" id="ordersNext">Next</button></div>
+</section>
+
+<section class="shop-panel" id="panel-products" role="tabpanel" hidden>
+  <div class="shop-toolbar">
+    <p class="shop-hint">Add photos, prices, options like length or size, and how many you have. Customers only see products that are switched on.</p>
+    <input type="search" id="productSearch" class="shop-search" placeholder="Search products" aria-label="Search products">
+  </div>
+  <div id="productList" class="shop-products"></div>
+</section>
+
+<section class="shop-panel" id="panel-settings" role="tabpanel" hidden>
+  <form id="shopSettingsForm" class="shop-settings" novalidate>
+    <div class="card shop-card shop-power">
+      <label class="notif-switch shop-power-switch"><span class="notif-switch-text"><span>Online shop</span><small id="shopPowerText">Off — your website looks exactly the same as before.</small></span><input type="checkbox" id="set_enabled"><span class="notif-switch-ui"></span></label>
+      <div class="shop-grid-2">
+        <div class="form-group"><label for="set_title">Shop name in your website menu</label><input id="set_title" maxlength="40" placeholder="Shop"></div>
+        <div class="form-group"><label for="set_currency">Currency</label><select id="set_currency"><option value="JMD">JMD — Jamaican dollar</option><option value="USD">USD — US dollar</option></select></div>
+      </div>
+      <div class="form-group"><label for="set_intro">Shop introduction</label><textarea id="set_intro" rows="2" maxlength="400" placeholder="e.g. Premium hair, edge control and care products used in our salon. Pick up in store or get it delivered island-wide."></textarea></div>
+      <label class="notif-switch"><span class="notif-switch-text"><span>Show “From our shop” on my home page</span><small>Up to 4 featured products appear on your website’s home page.</small></span><input type="checkbox" id="set_showOnHome"><span class="notif-switch-ui"></span></label>
+    </div>
+
+    <div class="card shop-card">
+      <h2>How customers get their order</h2>
+      <p class="shop-hint">Switch on the options you offer and set your own price for each. The popular Jamaican options are ready to go; you can also add your own.</p>
+      <div id="deliveryList" class="delivery-list"></div>
+      <button type="button" class="btn btn-secondary btn-sm" id="addDeliveryBtn">+ Add your own delivery option</button>
+      <div class="shop-grid-2 shop-gap-top">
+        <div class="form-group"><label for="set_freeOver">Free delivery when the order is over (0 = off)</label><input id="set_freeOver" type="number" min="0" step="100"></div>
+        <div class="form-group"><label for="set_minOrder">Minimum order (0 = none)</label><input id="set_minOrder" type="number" min="0" step="100"></div>
+      </div>
+      <h3>Pickup details</h3>
+      <div class="shop-grid-2">
+        <div class="form-group"><label for="set_pickupAddress">Pickup address</label><input id="set_pickupAddress" maxlength="200" placeholder="12 Hope Road, Kingston 10"></div>
+        <div class="form-group"><label for="set_pickupHours">Pickup hours</label><input id="set_pickupHours" maxlength="120" placeholder="Mon – Sat, 9:00 am – 6:00 pm"></div>
+      </div>
+      <div class="form-group"><label for="set_pickupInstructions">Pickup instructions</label><input id="set_pickupInstructions" maxlength="300" placeholder="Show your order number at the front desk."></div>
+    </div>
+
+    <div class="card shop-card">
+      <h2>How customers pay</h2>
+      <p class="shop-hint">Uses the same payment gateways as your bookings. Connect them in <a href="settings.html#paymentGateways">Settings → Payment gateways</a>, then tick the ones you accept for products.</p>
+      <div id="paymentList" class="payment-list"></div>
+      <div class="shop-grid-2 shop-gap-top">
+        <div class="form-group"><label for="set_hold">Cancel unpaid online-payment orders after (hours, 0 = never)</label><input id="set_hold" type="number" min="0" max="336"></div>
+      </div>
+    </div>
+
+    <div class="card shop-card">
+      <h2>Alerts &amp; policies</h2>
+      <label class="notif-switch"><span class="notif-switch-text"><span>Warn me when a product is running low</span><small>Phone alert when stock reaches the product’s low-stock level, and when it sells out.</small></span><input type="checkbox" id="set_lowStock"><span class="notif-switch-ui"></span></label>
+      <div class="form-group"><label for="set_orderEmail">Also email new orders to (optional)</label><input id="set_orderEmail" type="email" maxlength="254" placeholder="orders@yourbusiness.com"></div>
+      <div class="form-group"><label for="set_returns">Returns &amp; exchanges policy (shown at checkout)</label><textarea id="set_returns" rows="3" maxlength="1500" placeholder="e.g. Unopened items can be returned within 7 days with your receipt. Hair bundles can’t be returned once the bundle is opened."></textarea></div>
+    </div>
+
+    <div class="shop-save-bar"><span id="settingsStatus" role="status"></span><button type="submit" class="btn btn-primary" id="saveSettingsBtn">Save shop settings</button></div>
+  </form>
+</section>
+</main>
+
+<div class="modal-overlay" id="orderModal">
+  <div class="modal shop-order-modal" role="dialog" aria-modal="true" aria-labelledby="orderTitle">
+    <div class="modal-header"><h2 class="modal-title" id="orderTitle">Order</h2><button class="modal-close" type="button" data-close-modal="orderModal" aria-label="Close">✕</button></div>
+    <div id="orderBody"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="productModal">
+  <div class="modal shop-product-modal" role="dialog" aria-modal="true" aria-labelledby="productTitle">
+    <div class="modal-header"><h2 class="modal-title" id="productTitle">Add product</h2><button class="modal-close" type="button" data-close-modal="productModal" aria-label="Close">✕</button></div>
+    <form id="productForm" novalidate>
+      <div class="form-group"><label>Photos <small>(up to 8 · square photos look best · first photo is the cover)</small></label>
+        <div class="product-photos" id="productPhotos"></div>
+        <label class="photo-upload"><input type="file" id="productPhotoInput" accept="image/jpeg,image/png,image/webp" multiple><span>📷 Add photos</span></label>
+        <small id="photoStatus" class="shop-hint"></small>
+      </div>
+      <div class="shop-grid-2">
+        <div class="form-group"><label for="p_name">Product name</label><input id="p_name" maxlength="120" required placeholder="Brazilian Body Wave Bundle"></div>
+        <div class="form-group"><label for="p_category">Category</label><input id="p_category" maxlength="60" list="categoryOptions" placeholder="Hair, Hair care, Gifts…"><datalist id="categoryOptions"></datalist></div>
+      </div>
+      <div class="form-group"><label for="p_description">Description</label><textarea id="p_description" rows="3" maxlength="3000" placeholder="What it is, sizes, ingredients, how to use it…"></textarea></div>
+      <div class="shop-grid-2">
+        <div class="form-group"><label for="p_price">Price</label><input id="p_price" type="number" min="0" step="50" required></div>
+        <div class="form-group"><label for="p_compare">Was price (optional — shows a sale)</label><input id="p_compare" type="number" min="0" step="50"></div>
+      </div>
+      <label class="notif-switch"><span class="notif-switch-text"><span>Track stock</span><small>We’ll stop selling when it runs out and warn you when it’s low.</small></span><input type="checkbox" id="p_track"><span class="notif-switch-ui"></span></label>
+      <div class="shop-grid-2" id="stockFields">
+        <div class="form-group"><label for="p_stock">How many do you have?</label><input id="p_stock" type="number" min="0" step="1"></div>
+        <div class="form-group"><label for="p_low">Warn me when it reaches</label><input id="p_low" type="number" min="0" step="1"></div>
+      </div>
+      <div class="product-options">
+        <div class="product-options-head"><div><strong>Options</strong> <small class="shop-hint">e.g. Length: 18", 22" · Size: S, M, L · Shade</small></div><button type="button" class="btn btn-secondary btn-sm" id="addVariantBtn">+ Add option</button></div>
+        <div class="form-group" id="variantLabelGroup" hidden><label for="p_variantLabel">Option name</label><input id="p_variantLabel" maxlength="40" placeholder="Length"></div>
+        <div id="variantRows"></div>
+      </div>
+      <div class="shop-grid-2">
+        <div class="form-group"><label for="p_max">Max per order (0 = no limit)</label><input id="p_max" type="number" min="0" step="1"></div>
+        <div class="form-group"><label for="p_sku">SKU / code (optional)</label><input id="p_sku" maxlength="60"></div>
+      </div>
+      <label class="notif-switch"><span class="notif-switch-text"><span>Show on my website</span><small>Switch off to hide it without deleting it.</small></span><input type="checkbox" id="p_active"><span class="notif-switch-ui"></span></label>
+      <label class="notif-switch"><span class="notif-switch-text"><span>Featured</span><small>Shown first, and on your home page.</small></span><input type="checkbox" id="p_featured"><span class="notif-switch-ui"></span></label>
+      <label class="notif-switch"><span class="notif-switch-text"><span>Pickup only</span><small>For items you don’t deliver (fragile, perishable, large).</small></span><input type="checkbox" id="p_pickupOnly"><span class="notif-switch-ui"></span></label>
+      <p class="shop-error" id="productError" role="alert" hidden></p>
+      <div class="modal-footer shop-modal-footer">
+        <button type="button" class="btn btn-danger btn-sm" id="deleteProductBtn" hidden>Delete</button>
+        <span class="shop-spacer"></span>
+        <button type="button" class="btn btn-secondary" data-close-modal="productModal">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveProductBtn">Save product</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="saleModal">
+  <div class="modal shop-product-modal" role="dialog" aria-modal="true" aria-labelledby="saleTitle">
+    <div class="modal-header"><h2 class="modal-title" id="saleTitle">Record a sale</h2><button class="modal-close" type="button" data-close-modal="saleModal" aria-label="Close">✕</button></div>
+    <p class="shop-hint">For walk-in, phone or WhatsApp orders. Stock is updated and the order appears in your list.</p>
+    <form id="saleForm" novalidate>
+      <div id="saleLines"></div>
+      <button type="button" class="btn btn-secondary btn-sm" id="addSaleLineBtn">+ Add another product</button>
+      <div class="shop-grid-2 shop-gap-top">
+        <div class="form-group"><label for="sale_name">Customer name</label><input id="sale_name" maxlength="120" required></div>
+        <div class="form-group"><label for="sale_phone">Phone</label><input id="sale_phone" type="tel" maxlength="40" required></div>
+        <div class="form-group"><label for="sale_email">Email (optional — sends them a receipt)</label><input id="sale_email" type="email" maxlength="254"></div>
+        <div class="form-group"><label for="sale_delivery">How they get it</label><select id="sale_delivery"></select></div>
+      </div>
+      <div id="saleAddress" class="shop-grid-2" hidden>
+        <div class="form-group"><label for="sale_line1">Address / collection point</label><input id="sale_line1" maxlength="150"></div>
+        <div class="form-group"><label for="sale_town">Town</label><input id="sale_town" maxlength="80"></div>
+        <div class="form-group"><label for="sale_parish">Parish</label><select id="sale_parish"></select></div>
+      </div>
+      <div class="form-group"><label for="sale_payment">Payment</label>
+        <select id="sale_payment"><option value="in_person">Paid now (cash / card in store)</option><option value="cash_on_pickup">Will pay on pickup</option><option value="cash_on_delivery">Cash on delivery</option><option value="manual">Bank transfer (to confirm)</option><option value="lynk">Lynk (to confirm)</option></select></div>
+      <p class="shop-error" id="saleError" role="alert" hidden></p>
+      <div class="modal-footer shop-modal-footer"><span class="shop-spacer"></span><button type="button" class="btn btn-secondary" data-close-modal="saleModal">Cancel</button><button type="submit" class="btn btn-primary" id="saveSaleBtn">Record sale</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="receiptModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="receiptTitle">
+    <div class="modal-header"><h2 class="modal-title" id="receiptTitle">Payment screenshot</h2><button class="modal-close" type="button" data-close-modal="receiptModal" aria-label="Close">✕</button></div>
+    <img id="receiptImage" alt="Payment screenshot uploaded by the customer" class="receipt-image">
+  </div>
+</div>
+
+<script src="/js/mobile-navigation.js"></script>
+<script src="/js/page-help.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/notifications.js" defer></script>
+<script src="js/shop.js"></script>
+</body></html>

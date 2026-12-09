@@ -28,6 +28,8 @@ const NOTIFICATION_TYPES = {
     booking_rescheduled:  { label: 'Reschedules & reschedule requests', group: 'Bookings', default: true, urgency: 'high' },
     booking_updated:      { label: 'Changes made by your team', group: 'Team activity', default: true, urgency: 'low' },
     booking_expired:      { label: 'Unpaid holds that expired', group: 'Payments', default: true, urgency: 'normal' },
+    shop_order:           { label: 'New shop orders & order payments', group: 'Shop', default: true, urgency: 'high' },
+    shop_stock:           { label: 'Products running low or sold out', group: 'Shop', default: true, urgency: 'normal' },
     appointment_reminder: { label: 'Appointment starting soon (30 min)', group: 'Schedule', default: true, urgency: 'high' },
     daily_summary:        { label: 'Morning agenda (7:00 am)', group: 'Schedule', default: true, urgency: 'normal' },
     billing:              { label: 'Subscription & billing', group: 'Account', default: true, urgency: 'normal' },

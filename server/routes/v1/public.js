@@ -10,6 +10,7 @@ const { query } = require('../../db/connection');
 const { normalizeDepositConfig } = require('../../services/paymentRules');
 const { publicGatewaySummary } = require('../../services/paymentGateways');
 const { themeKeyForName } = require('../../services/siteConfig');
+const { readShopSettings } = require('../../services/shop');
 
 // GET /api/v1/public/tenant — Expose safe branding for the booking widget
 router.get('/tenant', async (req, res) => {
@@ -69,6 +70,8 @@ router.get('/tenant', async (req, res) => {
         ,themeKey: themeKeyForName(themeSlug)
         // Published website only — drafts are delivered to the builder preview via postMessage.
         ,site: req.tenant.site_config || null
+        // Online shop: the website only shows a Shop page when the business switched it on.
+        ,shop: (() => { const shop = readShopSettings(req.tenant); return { enabled: shop.enabled, title: shop.title }; })()
     });
 });
 

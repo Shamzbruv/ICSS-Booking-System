@@ -20,7 +20,9 @@ document.getElementById('year').textContent = new Date().getFullYear();
   const playground = document.getElementById('spacePlayground');
   const urlLabel = document.getElementById('spaceUrl');
   const widths = { desktop: 1280, tablet: 820, phone: 390 };
-  const state = { name: '', color: '', page: '', device: 'desktop' };
+  const state = { name: '', color: '', page: '', device: 'desktop', shop: false };
+  const shopToggle = document.getElementById('spaceShop');
+  const shopTab = document.getElementById('spaceShopTab');
   let timer = 0;
 
   const slugify = (text) => (text || 'your-business').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'your-business';
@@ -38,6 +40,7 @@ document.getElementById('year').textContent = new Date().getFullYear();
     const params = new URLSearchParams();
     if (state.name) params.set('name', state.name);
     if (state.color) params.set('primary', state.color);
+    if (state.shop) params.set('shop', '1');
     return params.toString();
   }
 
@@ -70,6 +73,14 @@ document.getElementById('year').textContent = new Date().getFullYear();
     document.querySelectorAll('#spaceSwatches button').forEach((b) => b.classList.remove('is-active'));
     state.color = event.target.value;
     clearTimeout(timer); timer = setTimeout(update, 250);
+  });
+  shopToggle?.addEventListener('change', () => {
+    state.shop = shopToggle.checked;
+    shopTab.hidden = !state.shop;
+    const target = state.shop ? 'shop' : (state.page === 'shop' ? '' : state.page);
+    state.page = target;
+    document.querySelectorAll('#spacePages button').forEach((b) => b.classList.toggle('is-active', b.dataset.page === target));
+    update();
   });
   document.getElementById('spaceControls').addEventListener('submit', (event) => event.preventDefault());
   new ResizeObserver(layout).observe(scaler);
@@ -119,4 +130,80 @@ document.getElementById('year').textContent = new Date().getFullYear();
   };
   new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; update(); }).observe(hero);
   if (closing) new IntersectionObserver(([entry]) => { closingVisible = entry.isIntersecting; update(); }).observe(closing);
+})();
+
+// ── Online shop: screenshot walkthrough, template preview links ──────────────
+(function initShopShowcase() {
+  const gallery = document.querySelector('[data-shop-gallery]');
+  if (gallery) {
+    const shots = [
+      ['storefront.jpg', 'desktop', 'blush-braids/shop', 'Your Shop page sits in your website menu next to Home, About and Gallery, with a cart button that follows customers from page to page.', 'A salon’s shop page with categories, search and products such as hair bundles and edge control, with sale and low-stock badges.'],
+      ['product.jpg', 'desktop', 'blush-braids/shop', 'Customers choose an option, like the bundle length, and see its price and availability straight away. Sold-out options can’t be picked.', 'A product window showing a hair bundle with 18, 22 and 26 inch length options, quantity and an Add to cart button.'],
+      ['checkout.jpg', 'desktop', 'blush-braids/shop', 'Checkout only shows the delivery options you switched on, at your prices. Knutsford Express asks which office they’ll collect from.', 'Checkout with delivery choices: Knutsford Express, bearer, ZipMail, local delivery, Jamaica Post and DHL or FedEx, each with its own price.'],
+      ['checkout-pay.jpg', 'desktop', 'blush-braids/shop', 'Payment methods match the delivery choice: cash on pickup only for pickups, cash on delivery only for deliveries. Lynk shows your handle and asks for the screenshot.', 'Checkout payment step with Lynk selected, showing the handle to send to and a button to upload the payment screenshot.'],
+      ['admin-orders.jpg', 'admin', 'icssbookings.com/admin/shop', 'Your dashboard shows what needs doing first: orders to fulfil, payments to verify, sales today and this month, and stock running low.', 'The ICSS Bookings dashboard Shop page with order counts and a list of orders.'],
+      ['admin-order.jpg', 'admin', 'icssbookings.com/admin/shop', 'Each order shows the customer, where it’s going, the items and the payment. One button moves it to the next step and emails the customer.', 'An order sent by Knutsford Express with waybill number KE-48213 and a Delivered, complete button.'],
+      ['phone-tracking.jpg', 'phone', 'blush-braids/order', 'Customers follow their order on their phone, from placed to delivered, with the waybill number and every update.', 'A phone showing an order tracking page with progress steps and the Knutsford Express collection office and waybill number.']
+    ];
+    const tabs = [...gallery.querySelectorAll('[data-shot]')];
+    const frame = document.getElementById('shopShotFrame');
+    const image = document.getElementById('shopShotImage');
+    const caption = document.getElementById('shopShotCaption');
+    const url = document.getElementById('shopShotUrl');
+    // Warm the cache so switching steps feels instant.
+    const warm = () => shots.forEach(([file]) => { const img = new Image(); img.src = `/images/shop/${file}`; });
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { warm(); io.disconnect(); } }, { rootMargin: '400px' });
+      io.observe(gallery);
+    }
+    function show(index, focus) {
+      const [file, kind, path, text, alt] = shots[index];
+      tabs.forEach((tab, i) => { const on = i === index; tab.classList.toggle('is-active', on); tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
+      frame.dataset.kind = kind;
+      image.src = `/images/shop/${file}`;
+      image.alt = alt;
+      image.width = kind === 'phone' ? 390 : kind === 'admin' ? 1360 : 1280;
+      image.height = kind === 'phone' ? 844 : kind === 'admin' ? 860 : 800;
+      url.textContent = path.startsWith('icssbookings') ? path : `icssbookings.com/${path}`;
+      caption.textContent = text;
+      if (focus) tabs[index].focus();
+    }
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => show(i));
+      tab.addEventListener('keydown', (event) => {
+        const delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        show((i + delta + tabs.length) % tabs.length, true);
+      });
+    });
+  }
+
+  // "Preview the shop in any template"
+  const select = document.getElementById('shopTryTemplate');
+  const source = document.getElementById('spaceTemplate');
+  const link = document.getElementById('shopTryLink');
+  if (select && source && link) {
+    select.innerHTML = source.innerHTML;
+    select.value = 'hairdresser';
+    const sync = () => { link.href = `/demo/${encodeURIComponent(select.value)}/shop?shop=1`; };
+    select.addEventListener('change', sync);
+    document.getElementById('shopTryForm').addEventListener('submit', (event) => event.preventDefault());
+    sync();
+  }
+
+  // Industry grid: open every template with its shop switched on.
+  const toggle = document.getElementById('showcaseShop');
+  const grid = document.getElementById('industryGrid');
+  if (toggle && grid) {
+    const links = [...grid.querySelectorAll('a[href^="/demo/"]')];
+    links.forEach((a) => { a.dataset.base = a.getAttribute('href'); });
+    toggle.addEventListener('change', () => {
+      links.forEach((a) => {
+        a.href = toggle.checked ? `${a.dataset.base}/shop?shop=1` : a.dataset.base;
+        const label = a.querySelector('small');
+        if (label) label.textContent = toggle.checked ? 'Preview template with shop' : 'Preview template';
+      });
+    });
+  }
 })();

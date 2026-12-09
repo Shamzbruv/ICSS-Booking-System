@@ -6,13 +6,15 @@
  * Bookings are simulated (no data is written).
  *
  * Query params: ?name=Business+Name&primary=%23ff6600 personalise the demo,
- * ?preview=1 enables the builder bridge.
+ * ?preview=1 enables the builder bridge, ?shop=1 shows the template with a
+ * sample online shop (also switchable with the floating toggle).
  */
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import TenantWebsite from '../../site/TenantWebsite';
 import { PRESETS, getPreset } from '../../site/presets';
 import { useNoIndex } from '../../hooks/useNoIndex';
+import { demoShopData } from '../../site/shop/demoShop';
 
 export default function DemoSite() {
   useNoIndex();
@@ -46,6 +48,16 @@ export default function DemoSite() {
     ...service
   })), [preset, themeKey]);
 
+  const shopOn = params.get('shop') === '1';
+  const demoShop = useMemo(() => (shopOn ? demoShopData(themeKey, preset) : null), [shopOn, themeKey, preset]);
+  const toggleShop = () => {
+    const next = new URLSearchParams(location.search);
+    if (shopOn) next.delete('shop'); else next.set('shop', '1');
+    const text = next.toString();
+    const target = shopOn && page === 'shop' ? `/demo/${themeKey}` : location.pathname;
+    navigate(`${target}${text ? `?${text}` : ''}`, { replace: true });
+  };
+
   const switchTheme = (key) => {
     if (!PRESETS[key]) return;
     setThemeOverride(key);
@@ -64,6 +76,8 @@ export default function DemoSite() {
       preview={params.get('preview') === '1'}
       overrides={{ name, primary }}
       onRequestTheme={switchTheme}
+      demoShop={demoShop}
+      onToggleDemoShop={toggleShop}
     />
   );
 }

@@ -26,6 +26,7 @@ const platformRoutes    = require('./routes/v1/platform');
 const partnerRoutes     = require('./routes/v1/partners');
 const notificationRoutes = require('./routes/v1/notifications');
 const manageRoutes       = require('./routes/v1/manage');
+const shopRoutes         = require('./routes/v1/shop');
 
 const app = express();
 app.set('trust proxy', 1); // Trust first proxy for reverse proxy rate limiting
@@ -130,6 +131,7 @@ app.use('/api/v1/platform',     platformRoutes);
 app.use('/api/v1/partners',     partnerRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/manage',        manageRoutes);
+app.use('/api/v1/shop',          shopRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
@@ -182,6 +184,7 @@ async function start() {
             const { initPush, startNotificationJobs } = require('./services/notifications');
             initPush().then((ready) => console.log(ready ? '   Push:    enabled' : '   Push:    unavailable'));
             startNotificationJobs();
+            shopRoutes.startShopJobs();
         });
     } catch (err) {
         console.error('❌ Failed to start server:', err.message);

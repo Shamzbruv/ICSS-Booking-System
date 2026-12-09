@@ -18,6 +18,11 @@ import { bookingBranding, builderCatalog, FONT_OPTIONS, hexToRgba, isSafeMediaUr
 import { getPreset } from './presets';
 import { getBookingTheme } from '../themes/registry';
 import CustomerReviews from './CustomerReviews';
+import { useCart } from './shop/useCart';
+import { demoShopApi, liveShopApi } from './shop/shopApi';
+import { FeaturedProducts, ProductModal, ShopPage } from './shop/ShopViews';
+import { CartDrawer, Checkout, OrderPlaced } from './shop/CartCheckout';
+import OrderStatus from './shop/OrderStatus';
 
 const HERO_TYPES = new Set(['hero', 'pageHeader']);
 
@@ -91,7 +96,7 @@ function SocialLinks({ social }) {
   );
 }
 
-export default function TenantWebsite({ tenant, services, themeKey, savedSite, basePath, pageParam, preview = false, overrides = {}, onRequestTheme }) {
+export default function TenantWebsite({ tenant, services, themeKey, savedSite, basePath, pageParam, preview = false, overrides = {}, onRequestTheme, demoShop = null, onToggleDemoShop }) {
   const navigate = useNavigate();
   const location = useLocation();
   const rootRef = useRef(null);
@@ -114,6 +119,30 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
   const requestedPage = PAGE_IDS.includes(pageParam) ? pageParam : 'home';
   const currentPage = site.pages.find((page) => page.id === requestedPage && (page.visible || preview)) || site.pages[0];
   const onePage = site.layoutMode === 'onepage';
+
+  // ── Online shop (off unless the business switched it on) ─────────────────
+  const shopEnabled = tenant.isDemo ? Boolean(demoShop) : Boolean(tenant.shop?.enabled);
+  const shopApi = useMemo(() => {
+    if (tenant.isDemo) return demoShop ? demoShopApi(demoShop) : null;
+    return liveShopApi(tenant.slug);
+  }, [tenant.isDemo, tenant.slug, demoShop]);
+  const specialPage = pageParam === 'shop' && shopEnabled ? 'shop' : pageParam === 'order' && !tenant.isDemo ? 'order' : null;
+  const [shopData, setShopData] = useState(null);
+  const [shopError, setShopError] = useState('');
+  const [productOpen, setProductOpen] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState(null);
+  const cart = useCart(shopEnabled ? tenant.slug : null);
+  useEffect(() => {
+    if (!shopEnabled || !shopApi) { setShopData(null); return undefined; }
+    let active = true;
+    setShopError('');
+    shopApi.load().then((data) => { if (active) setShopData(data); }).catch((err) => { if (active) setShopError(err.message); });
+    return () => { active = false; };
+  }, [shopEnabled, shopApi]);
+  const shopTitle = shopData?.shop?.title || tenant.shop?.title || 'Shop';
+  const quickAdd = useCallback((product) => { cart.add(product, null, 1); setCartOpen(true); }, [cart]);
 
   useGoogleFonts([site.style.headingFont, site.style.bodyFont]);
   useSeo(site, tenant.name);
@@ -190,7 +219,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
   const searchFor = useCallback((serviceId) => {
     const params = new URLSearchParams();
     const current = new URLSearchParams(location.search);
-    ['preview', 'name', 'primary'].forEach((key) => { if (current.get(key)) params.set(key, current.get(key)); });
+    ['preview', 'name', 'primary', 'shop'].forEach((key) => { if (current.get(key)) params.set(key, current.get(key)); });
     if (serviceId) params.set('service', serviceId);
     const text = params.toString();
     return text ? `?${text}` : '';
@@ -198,7 +227,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
 
   const navigateTo = useCallback((pageId, { serviceId, hash } = {}) => {
     setMenuOpen(false);
-    if (onePage) {
+    if (onePage && pageId !== 'shop' && !specialPage) {
       const node = document.getElementById(hash || `page-${pageId}`);
       node?.scrollIntoView({ behavior: 'smooth' });
       return;
@@ -206,20 +235,21 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
     const path = pageId === 'home' ? basePath : `${basePath}/${pageId}`;
     navigate(`${path}${searchFor(serviceId)}`);
     if (hash) window.setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 120);
-  }, [basePath, navigate, onePage, searchFor]);
+  }, [basePath, navigate, onePage, searchFor, specialPage]);
 
   latest.current.navigateTo = navigateTo;
 
   const resolveTarget = useCallback((target) => {
     if (target === 'contact') return { page: 'home', hash: 'contact' };
+    if (target === 'shop' && shopEnabled) return { page: 'shop' };
     const page = site.pages.find((p) => p.id === target);
     if (page && (page.visible || preview)) return { page: target };
     return { page: target === 'book' ? 'book' : 'home' };
-  }, [site.pages, preview]);
+  }, [site.pages, preview, shopEnabled]);
 
   const SiteLink = useMemo(() => function SiteLinkInner({ target, serviceId, className, children, field, globalField }) {
     const { page, hash } = resolveTarget(target);
-    const href = onePage ? `#${hash || `page-${page}`}` : `${page === 'home' ? basePath : `${basePath}/${page}`}${hash ? `#${hash}` : ''}`;
+    const href = onePage && page !== 'shop' ? `#${hash || `page-${page}`}` : `${page === 'home' ? basePath : `${basePath}/${page}`}${hash ? `#${hash}` : ''}`;
     return (
       <a data-site-global={globalField} data-site-field={field} href={href} className={className} onClick={(event) => { event.preventDefault(); navigateTo(page, { serviceId, hash }); }}>
         {children}
@@ -230,7 +260,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
   useEffect(() => {
     if (!onePage && !highlightId) window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage.id, onePage]);
+  }, [currentPage.id, onePage, specialPage]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -289,20 +319,63 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
     window.parent.postMessage({ type: 'icss:site-select-global', field: global }, window.location.origin);
   } : undefined;
 
+  const goShop = () => { setCartOpen(false); navigateTo('shop'); };
+  const shopLayer = (
+    <>
+      {productOpen && shopData && <ProductModal product={productOpen} shop={shopData.shop} onClose={() => setProductOpen(null)} onAdd={(p, v, q) => { cart.add(p, v, q); setCartOpen(true); }} />}
+      {cartOpen && <CartDrawer cart={cart} shop={shopData?.shop} onClose={() => setCartOpen(false)} onContinue={goShop} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />}
+      {checkoutOpen && shopApi && shopData && (
+        <Checkout api={shopApi} cart={cart} shop={shopData.shop} businessName={site.brand.name || tenant.name}
+          onClose={() => setCheckoutOpen(false)} onDone={(result) => { setCheckoutOpen(false); setPlacedOrder(result); }} />
+      )}
+      {placedOrder && (
+        <OrderPlaced result={placedOrder} shop={shopData?.shop || {}} demo={Boolean(placedOrder.demo)}
+          orderUrl={placedOrder.trackToken ? `${basePath}/order#t=${encodeURIComponent(placedOrder.trackToken)}` : null}
+          onClose={() => setPlacedOrder(null)} />
+      )}
+      {tenant.isDemo && !preview && onToggleDemoShop && (
+        <button type="button" className={`${s.demoShopToggle} ${shopEnabled ? s.demoShopToggleOn : ''}`} onClick={onToggleDemoShop} aria-pressed={shopEnabled}>
+          <span className={s.demoSwitch} aria-hidden="true"><span /></span>
+          <span>{shopEnabled ? 'Online shop: ON' : 'Preview this template with an online shop'}</span>
+        </button>
+      )}
+    </>
+  );
+  const shopMain = specialPage === 'shop'
+    ? <ShopPage data={shopData} loading={!shopData && !shopError} error={shopError} cart={cart} onOpenProduct={setProductOpen} onOpenCart={() => setCartOpen(true)} onQuickAdd={quickAdd} />
+    : specialPage === 'order'
+      ? <OrderStatus api={shopApi} onShop={shopEnabled ? goShop : null} />
+      : null;
+
   // Legacy "booking page only" mode.
   if (site.enabled === false) {
+    if (shopMain) {
+      return <div ref={rootRef} className={s.site} style={siteCssVars(site.style)}>
+        <div className={s.legacyShopBar}>
+          <a href={basePath} onClick={(e) => { e.preventDefault(); navigate(basePath); }}>← {site.brand.name || tenant.name}</a>
+          {shopEnabled && <button type="button" className={s.navCart} onClick={() => setCartOpen(true)} aria-label={`Cart, ${cart.count} items`}>🛒<span className={s.navCartCount}>{cart.count}</span></button>}
+        </div>
+        {shopMain}
+        {shopLayer}
+      </div>;
+    }
     return <div ref={rootRef} className={s.site} data-site-editing={preview && editMode ? 'true' : undefined} onClickCapture={handleGlobalEdit}>
       <BookingTheme tenant={{ ...bookingTenant, embedInSite: false }} services={services} />
+      {shopEnabled && shopData && <FeaturedProducts data={shopData} onOpenProduct={setProductOpen} onQuickAdd={quickAdd} onVisitShop={goShop} />}
       <CustomerReviews tenant={tenant} preview={preview} />
+      {shopLayer}
     </div>;
   }
 
   const firstSection = sectionsToRender[0];
-  const navOverHero = site.nav.style === 'transparent' && firstSection && HERO_TYPES.has(firstSection.type);
+  const navOverHero = !specialPage && site.nav.style === 'transparent' && firstSection && HERO_TYPES.has(firstSection.type);
   const navSolid = !navOverHero || scrolled || menuOpen;
   const brandName = site.brand.name || tenant.name;
   const ctx = { tenant, services, site, preset, fallback: preset.fallback, SiteLink, renderBooking };
   const announcement = site.announcement?.enabled && site.announcement.text;
+  // "From our shop" appears on Home after the first content section.
+  const showFeatured = shopEnabled && Boolean(shopData) && shopData.shop?.showOnHome !== false && (onePage || currentPage.id === 'home');
+  const featuredAfter = Math.min(1, Math.max(0, sectionsToRender.length - 1));
 
   const postSelect = (section, field) => {
     window.parent.postMessage({ type: 'icss:site-select', sectionId: section.id, page: section.ownerPage || currentPage.id, field }, window.location.origin);
@@ -327,10 +400,17 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
           </SiteLink>
           <nav className={s.navLinks} aria-label="Main">
             {visiblePages.filter((page) => page.id !== 'book').map((page) => (
-              <SiteLink key={page.id} target={page.id} className={`${s.navLink} ${!onePage && currentPage.id === page.id ? s.navLinkActive : ''}`}>{page.label}</SiteLink>
+              <SiteLink key={page.id} target={page.id} className={`${s.navLink} ${!onePage && !specialPage && currentPage.id === page.id ? s.navLinkActive : ''}`}>{page.label}</SiteLink>
             ))}
+            {shopEnabled && <SiteLink target="shop" className={`${s.navLink} ${specialPage === 'shop' ? s.navLinkActive : ''}`}>{shopTitle}</SiteLink>}
           </nav>
           <div className={s.navActions}>
+            {shopEnabled && (
+              <button type="button" className={s.navCart} onClick={() => setCartOpen(true)} aria-label={`Cart, ${cart.count} item${cart.count === 1 ? '' : 's'}`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 7h12l-1.2 12.1a2 2 0 0 1-2 1.9H9.2a2 2 0 0 1-2-1.9z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
+                {cart.count > 0 && <span className={s.navCartCount}>{cart.count}</span>}
+              </button>
+            )}
             <SiteLink globalField="nav.bookLabel" target="book" className={`${s.btnPrimary} ${s.navBook}`}>{site.nav.bookLabel || 'Book now'}</SiteLink>
             <button type="button" className={s.menuButton} aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
               <span /><span /><span />
@@ -344,16 +424,19 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
           {visiblePages.map((page) => (
             <SiteLink key={page.id} target={page.id} className={s.mobileMenuLink}>{page.id === 'book' ? (site.nav.bookLabel || page.label) : page.label}</SiteLink>
           ))}
+          {shopEnabled && <SiteLink target="shop" className={s.mobileMenuLink}>{shopTitle}</SiteLink>}
         </nav>
         {site.contact.phone && <a className={s.mobileMenuMeta} href={`tel:${site.contact.phone.replace(/[^+0-9]/g, '')}`}>{site.contact.phone}</a>}
         <SocialLinks social={site.social} />
       </div>
 
       <main id="main" className={s.main}>
-        {preview && !currentPage.visible && (
+        {shopMain}
+        {!shopMain && preview && !currentPage.visible && (
           <div className={s.previewNotice}>This page is hidden. Visitors can't see it until you switch it on in Pages.</div>
         )}
-        {sectionsToRender.map((section) => (
+        {!shopMain && sectionsToRender.map((section, index) => (
+          <div key={section.id} style={{ display: 'contents' }}>
           <div
             key={section.id}
             id={section.anchor}
@@ -375,8 +458,10 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
             )}
             <SiteSection section={section} ctx={ctx} />
           </div>
+          {showFeatured && index === featuredAfter && <FeaturedProducts data={shopData} onOpenProduct={setProductOpen} onQuickAdd={quickAdd} onVisitShop={goShop} />}
+          </div>
         ))}
-        {(currentPage.id === 'book' || onePage) && <CustomerReviews tenant={tenant} preview={preview} />}
+        {!shopMain && (currentPage.id === 'book' || onePage) && <CustomerReviews tenant={tenant} preview={preview} />}
       </main>
 
       <footer data-site-global="footer.text" className={s.footer}>
@@ -389,6 +474,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
           </div>
           <nav className={s.footerLinks} aria-label="Footer">
             {visiblePages.map((page) => <SiteLink key={page.id} target={page.id}>{page.label}</SiteLink>)}
+            {shopEnabled && <SiteLink target="shop">{shopTitle}</SiteLink>}
           </nav>
           <div className={s.footerContact}>
             {site.contact.address && <p>{site.contact.address}</p>}
@@ -402,11 +488,13 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
         </div>
       </footer>
 
-      {currentPage.id !== 'book' && (
+      {currentPage.id !== 'book' && !specialPage && (
         <div className={s.mobileBookBar}>
           <SiteLink target="book" className={s.btnPrimary}>{site.nav.bookLabel || 'Book now'}</SiteLink>
         </div>
       )}
+
+      {shopLayer}
 
       {site.music?.enabled && isSafeMediaUrl(site.music.url) && (
         <MusicPlayer music={site.music} suppressAutoplay={preview} command={musicCommand} />

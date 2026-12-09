@@ -1246,7 +1246,174 @@ async function sendClientCancellationEmails(booking, reason, tenant) {
     }
 }
 
+// ── Shop orders ──────────────────────────────────────────────────────────────
+function shopMoney(order, amount) {
+    return `${escapeHtml(order.currency || 'JMD')} ${Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function shopItemsTable(order, items) {
+    const rows = items.map((item) => `
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;">${escapeHtml(item.name)}${item.variant_label ? `<br><span style="color:#888;font-size:12px;">${escapeHtml(item.variant_label)}</span>` : ''}</td>
+            <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;text-align:center;">× ${Number(item.quantity)}</td>
+            <td style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px;text-align:right;">${shopMoney(order, item.line_total)}</td>
+        </tr>`).join('');
+    return `<table style="width:100%;border-collapse:collapse;margin:18px 0;">${rows}
+        <tr><td colspan="2" style="padding:8px 0;font-size:14px;color:#555;">Subtotal</td><td style="padding:8px 0;text-align:right;font-size:14px;">${shopMoney(order, order.subtotal)}</td></tr>
+        <tr><td colspan="2" style="padding:4px 0;font-size:14px;color:#555;">${escapeHtml(order.delivery_label)}</td><td style="padding:4px 0;text-align:right;font-size:14px;">${Number(order.delivery_fee) ? shopMoney(order, order.delivery_fee) : 'Free'}</td></tr>
+        <tr><td colspan="2" style="padding:10px 0;font-size:16px;font-weight:bold;">Total</td><td style="padding:10px 0;text-align:right;font-size:16px;font-weight:bold;">${shopMoney(order, order.total)}</td></tr>
+    </table>`;
+}
+
+function shopDeliveryText(order) {
+    const a = order.delivery_address || {};
+    if (order.delivery_kind === 'pickup') return 'Collect from the business';
+    if (order.delivery_kind === 'station') return `Collect at ${a.station || '—'}${a.parish ? `, ${a.parish}` : ''}`;
+    return [a.line1, a.line2, a.town, a.parish, a.country].filter(Boolean).join(', ');
+}
+
+function shopButton(url, label, color = '#1a1a1a') {
+    return `<div style="text-align:center;margin:26px 0 8px;"><a href="${url}" style="background:${color};color:#ffffff;padding:12px 24px;text-decoration:none;font-weight:bold;font-size:13px;letter-spacing:1px;text-transform:uppercase;border-radius:4px;display:inline-block;">${escapeHtml(label)}</a></div>`;
+}
+
+async function shopTenantRecipients(tenant, customerEmail) {
+    const list = await getTenantNotificationRecipients(tenant);
+    const extra = String(tenant?.shop_settings?.orderEmail || '').trim().toLowerCase();
+    if (extra && !list.includes(extra)) list.push(extra);
+    return list.filter((r) => r !== customerEmail);
+}
+
+/**
+ * A new order: the customer gets their order summary (and how to pay if still
+ * owed); the business gets a "please fulfil" email.
+ * extra = { trackUrl, adminUrl, payment: { label, kind, instructions, handle, checkoutUrl }, attachment }
+ */
+async function sendShopOrderPlacedEmails(order, items, tenant, extra = {}) {
+    const resend = getResend();
+    if (!resend) { console.warn('[Email] No RESEND_API_KEY — skipping shop order emails for order', order.order_number); return; }
+    const brand = getBrand(tenant);
+    const customerEmail = String(order.customer_email || '').trim().toLowerCase();
+    const first = escapeHtml(String(order.customer_name || '').split(' ')[0] || 'there');
+    const pay = extra.payment || {};
+    let payBox = '';
+    if (order.status === 'pending_payment' && pay.checkoutUrl) {
+        payBox = `<div style="background:#fffcf0;border:1px solid #f0e08a;padding:16px 18px;border-radius:4px;margin:0 0 20px;"><p style="margin:0 0 6px;font-size:14px;color:#7a6500;"><strong>Payment still needed.</strong> Pay ${shopMoney(order, order.total)} with ${escapeHtml(pay.label || 'the payment link')} to complete your order.</p><p style="margin:0;"><a href="${pay.checkoutUrl}" style="color:#7a6500;font-weight:bold;">Pay now →</a></p></div>`;
+    } else if (order.status === 'payment_review') {
+        payBox = `<div style="background:#f4f8ff;border:1px solid #c9dcff;padding:14px 18px;border-radius:4px;margin:0 0 20px;"><p style="margin:0;font-size:14px;color:#1d4ed8;">We received your ${escapeHtml(pay.label || 'payment')} receipt. We’ll confirm your order as soon as it’s verified.</p></div>`;
+    } else if (['cash_on_pickup', 'cash_on_delivery'].includes(order.payment_mode)) {
+        payBox = `<div style="background:#f6f6f6;padding:14px 18px;border-radius:4px;margin:0 0 20px;"><p style="margin:0;font-size:14px;color:#333;">You’ll pay <strong>${shopMoney(order, order.total)}</strong> ${order.payment_mode === 'cash_on_pickup' ? 'when you collect your order' : 'when your order is delivered'}.</p></div>`;
+    }
+    const pickup = tenant?.shop_settings?.pickup || {};
+    const pickupBox = order.delivery_kind === 'pickup' && (pickup.address || pickup.hours)
+        ? `<p style="font-size:14px;color:#555;line-height:1.6;"><strong>Pickup:</strong> ${escapeHtml(pickup.address || '')}${pickup.hours ? `<br>${escapeHtml(pickup.hours)}` : ''}${pickup.instructions ? `<br>${escapeHtml(pickup.instructions)}` : ''}</p>` : '';
+
+    if (customerEmail) {
+        await resend.emails.send({
+            from: getSenderAddress('orders', brand),
+            to: [customerEmail],
+            replyTo: brand.replyEmail,
+            subject: `Order #${order.order_number} received — ${brand.name}`,
+            html: emailShell(brand, `
+                <p style="font-size:15px;">Hi ${first},</p>
+                <p style="font-size:15px;line-height:1.7;">Thank you for your order from <strong>${escapeHtml(brand.name)}</strong>! Here’s your summary.</p>
+                ${payBox}
+                <p style="margin:0;font-size:13px;text-transform:uppercase;letter-spacing:1.5px;color:#86868B;">Order #${order.order_number}</p>
+                ${shopItemsTable(order, items)}
+                <p style="font-size:14px;color:#333;line-height:1.6;"><strong>${escapeHtml(order.delivery_label)}:</strong> ${escapeHtml(shopDeliveryText(order))}</p>
+                ${pickupBox}
+                ${extra.trackUrl ? shopButton(extra.trackUrl, 'Track my order') : ''}
+                <p style="font-size:13px;color:#777;">Your invoice is attached. We’ll email you each time your order moves forward.</p>`),
+            attachments: extra.attachment ? [extra.attachment] : undefined
+        });
+    }
+
+    const team = await shopTenantRecipients(tenant, customerEmail);
+    if (team.length) {
+        const needs = order.status === 'payment_review' ? 'Verify the payment receipt, then fulfil this order.'
+            : order.status === 'pending_payment' ? `Waiting for the customer to pay with ${escapeHtml(pay.label || 'the payment link')}. Confirm the payment before you send it.`
+                : 'Please prepare this order for the customer.';
+        await resend.emails.send({
+            from: getSenderAddress('orders', brand),
+            to: team,
+            replyTo: customerEmail || undefined,
+            subject: `🛍️ New order #${order.order_number} — ${shopMoney(order, order.total)} from ${order.customer_name}`,
+            html: emailShell(brand, `
+                <p style="font-size:16px;line-height:1.6;"><strong>You have a new order!</strong> ${needs}</p>
+                <div style="background:#f9f9f9;border-left:4px solid ${brand.primaryColor};padding:16px 20px;margin:18px 0;">
+                    <p style="margin:4px 0;font-size:14px;"><strong>Customer:</strong> ${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_phone || '')}${customerEmail ? ` · ${escapeHtml(customerEmail)}` : ''}</p>
+                    <p style="margin:4px 0;font-size:14px;"><strong>${escapeHtml(order.delivery_label)}:</strong> ${escapeHtml(shopDeliveryText(order))}</p>
+                    <p style="margin:4px 0;font-size:14px;"><strong>Payment:</strong> ${escapeHtml(pay.label || order.payment_mode)}</p>
+                    ${order.customer_note ? `<p style="margin:4px 0;font-size:14px;"><strong>Note:</strong> ${escapeHtml(order.customer_note)}</p>` : ''}
+                </div>
+                ${shopItemsTable(order, items)}
+                ${extra.adminUrl ? shopButton(extra.adminUrl, 'Open the order', brand.primaryColor) : ''}
+                <p style="font-size:13px;color:#777;">Mark it as packed, ready, sent or completed from <strong>Shop → Orders</strong> and your customer is updated automatically.</p>`),
+            attachments: extra.receiptAttachment ? [extra.receiptAttachment] : undefined
+        });
+    }
+}
+
+const SHOP_STATUS_COPY = {
+    confirmed: { subject: 'Order confirmed', line: (o) => o.payment_status === 'paid' ? 'Your payment has been confirmed and we’re preparing your order.' : 'Your order is confirmed and we’re preparing it.' },
+    processing: { subject: 'We’re packing your order', line: () => 'Good news — your order is being packed.' },
+    ready_for_pickup: { subject: 'Ready for pickup', line: () => 'Your order is ready! Come and collect it whenever you’re ready.' },
+    shipped: { subject: 'Your order is on the way', line: (o) => o.delivery_kind === 'station' ? 'Your order has been sent. Collect it at your chosen pickup point once it arrives (bring your ID and order number).' : 'Your order has been sent and is on its way to you.' },
+    completed: { subject: 'Order completed', line: () => 'Your order is complete. Thank you for shopping with us — we hope you love it!' },
+    cancelled: { subject: 'Order cancelled', line: () => 'Your order has been cancelled.' },
+    payment_rejected: { subject: 'Payment not confirmed', line: () => 'We couldn’t confirm your payment, so your order has been cancelled. Please contact us if you believe this is a mistake.' }
+};
+
+/** Customer update when the business moves the order forward. */
+async function sendShopOrderStatusEmail(order, items, tenant, { status, note, trackUrl, attachment } = {}) {
+    const resend = getResend();
+    const customerEmail = String(order.customer_email || '').trim().toLowerCase();
+    if (!resend || !customerEmail) return false;
+    const copy = SHOP_STATUS_COPY[status] || SHOP_STATUS_COPY[order.status];
+    if (!copy) return false;
+    const brand = getBrand(tenant);
+    const first = escapeHtml(String(order.customer_name || '').split(' ')[0] || 'there');
+    const pickup = tenant?.shop_settings?.pickup || {};
+    const tracking = order.tracking_number
+        ? `<p style="font-size:14px;"><strong>Tracking / waybill:</strong> ${escapeHtml(order.tracking_number)}${order.tracking_url ? ` — <a href="${escapeHtml(order.tracking_url)}">track it here</a>` : ''}</p>` : '';
+    await resend.emails.send({
+        from: getSenderAddress('orders', brand),
+        to: [customerEmail],
+        replyTo: brand.replyEmail,
+        subject: `${copy.subject} — Order #${order.order_number} · ${brand.name}`,
+        html: emailShell(brand, `
+            <p style="font-size:15px;">Hi ${first},</p>
+            <p style="font-size:15px;line-height:1.7;">${copy.line(order)}</p>
+            ${status === 'ready_for_pickup' && (pickup.address || pickup.hours) ? `<p style="font-size:14px;line-height:1.6;"><strong>Where:</strong> ${escapeHtml(pickup.address || '')}${pickup.hours ? `<br><strong>When:</strong> ${escapeHtml(pickup.hours)}` : ''}${pickup.instructions ? `<br>${escapeHtml(pickup.instructions)}` : ''}</p>` : ''}
+            ${['shipped', 'ready_for_pickup'].includes(status) ? `<p style="font-size:14px;"><strong>${escapeHtml(order.delivery_label)}:</strong> ${escapeHtml(shopDeliveryText(order))}</p>` : ''}
+            ${tracking}
+            ${reasonBox(status === 'cancelled' || status === 'payment_rejected' ? 'Reason' : 'Note from the team', note)}
+            <p style="margin:0;font-size:13px;text-transform:uppercase;letter-spacing:1.5px;color:#86868B;">Order #${order.order_number}</p>
+            ${shopItemsTable(order, items)}
+            ${trackUrl ? shopButton(trackUrl, 'View my order') : ''}`),
+        attachments: attachment ? [attachment] : undefined
+    });
+    return true;
+}
+
+/** Tell the business a customer cancelled or that an unpaid order lapsed. */
+async function sendShopOrderTeamNotice(order, tenant, { subject, message }) {
+    const resend = getResend();
+    if (!resend) return;
+    const brand = getBrand(tenant);
+    const team = await shopTenantRecipients(tenant, String(order.customer_email || '').toLowerCase());
+    if (!team.length) return;
+    await resend.emails.send({
+        from: getSenderAddress('orders', brand),
+        to: team,
+        subject: `${subject} — Order #${order.order_number}`,
+        html: emailShell(brand, `<p style="font-size:15px;line-height:1.7;">${escapeHtml(message)}</p>`)
+    });
+}
+
 module.exports = {
+    sendShopOrderPlacedEmails,
+    sendShopOrderStatusEmail,
+    sendShopOrderTeamNotice,
     getSupportContactEmail,
     sendBookingRescheduledEmail,
     sendRescheduleRequestEmails,

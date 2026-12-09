@@ -649,6 +649,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (location.pathname.endsWith('/invoices.html')) link.setAttribute('aria-current', 'page');
         invoiceNav.appendChild(link);
     }
+    const shopNav = document.querySelector('.sidebar-nav');
+    if (shopNav && getToken() && ['tenant_admin', 'staff'].includes(getUser()?.role) && !shopNav.querySelector('[href="shop.html"]')) {
+        const link = document.createElement('a');
+        link.href = 'shop.html';
+        link.className = 'nav-item' + (location.pathname.endsWith('/shop.html') ? ' active' : '');
+        link.innerHTML = '<span class="nav-icon" aria-hidden="true"></span> <span>Shop</span>';
+        const after = shopNav.querySelector('[href="services.html"]');
+        if (after) after.after(link); else shopNav.appendChild(link);
+    }
     ensureHelpMenuEntry();
     polishAdminNavigation();
     if (getToken() && document.querySelector('.sidebar-nav')) {
@@ -665,7 +674,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // One visual language across every existing admin navigation entry.
 function polishAdminNavigation() {
-    const icons = { 'index.html': 'dashboard', 'bookings.html': 'calendar', 'availability.html': 'calendar', 'settings.html': 'settings', 'customize.html': 'layout', 'services.html': 'box', 'tenants.html': 'building', 'contracts.html': 'pen', 'invoices.html': 'receipt' };
+    const icons = { 'index.html': 'dashboard', 'bookings.html': 'calendar', 'availability.html': 'calendar', 'settings.html': 'settings', 'customize.html': 'layout', 'services.html': 'box', 'tenants.html': 'building', 'contracts.html': 'pen', 'invoices.html': 'receipt', 'shop.html': 'bag' };
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(item => {
         const key = (item.getAttribute('href') || '').split('?')[0].split('/').pop();
         const icon = icons[key] || (item.id === 'helpNavBtn' ? 'help' : null);
