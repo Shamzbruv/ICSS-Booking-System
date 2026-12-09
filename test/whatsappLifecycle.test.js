@@ -24,16 +24,26 @@ const query=(sql,args)=>db.query(sql,args);const modulePath=require.resolve(root
 process.env.ENCRYPTION_KEY='ab'.repeat(32);process.env.BASE_URL='https://icssbookings.com';let sent=[];
 const ax=require.resolve('axios');
 let senderStatus = 'ONLINE';
+let approvalStatus = 'pending';
 require.cache[ax]={id:ax,filename:ax,loaded:true,exports:async o=>{
+    if (o.auth.password !== 'secret') {
+        throw Object.assign(new Error('Twilio rejected a test credential'), { response: { status: 401, data: { code: 20003 } } });
+    }
+    if (o.url.startsWith('https://content.twilio.com/')) return { data: { whatsapp: { status: approvalStatus } } };
     if (o.url.startsWith('https://messaging.twilio.com/')) {
         return { data: { senders: [{ sid: 'XE'+'a'.repeat(32), sender_id: 'whatsapp:+16676604341', status: senderStatus }] } };
     }
+    if (o.method === 'get') return { data: { status: 'active' } };
     sent.push(new URLSearchParams(o.data));return {data:{sid:'SM'+String(sent.length).padStart(32,'0'),status:'queued'}};
 }};
 const wa=require(root+'/server/services/whatsapp');
 const connection = {sid:'AC'+'a'.repeat(32),token:'secret',from:'+16676604341'};
-await wa.saveConfig({...connection, enabled: true});
+await assert.rejects(wa.saveConfig({...connection, token:'invalid'}), /Twilio error 20003/);
+assert.equal((await query('SELECT config FROM whatsapp_settings')).rows.length, 0);
+await wa.saveConfig({...connection, token: ' secret\n', enabled: true});
 assert.equal((await wa.config()).enabled, false);
+await assert.rejects(wa.saveConfig({...connection, sid:'AC'+'b'.repeat(32), token:''}), /Auth Token/);
+assert.deepEqual(await wa.checkConnection(), { accountStatus: 'active', senderStatus: 'ONLINE' });
 await wa.setEnabled(true);
 for (const sql of sqls) await db.exec(sql);
 assert.equal((await wa.config()).enabled, true);
@@ -104,5 +114,12 @@ assert.equal((await getWhatsAppPreferences(tid)).platform_enabled, true);
 await wa.tick();
 assert.equal(sent.length, 8);
 assert.equal((await query('SELECT status FROM whatsapp_deliveries WHERE id=$1', [queued.id])).rows[0].status, 'skipped');
+const template = 'HX' + 'b'.repeat(32);
+await assert.rejects(wa.saveConfig({...connection, templates: {confirmation: template}}), /needs WhatsApp approval/);
+assert.equal((await wa.config()).templates.confirmation, wa.TEMPLATES.confirmation);
+approvalStatus = 'approved';
+await wa.saveConfig({...connection, templates: {confirmation: ` ${template} `}});
+assert.equal((await wa.config()).templates.confirmation, template);
+assert.equal((await wa.config()).templates.request, wa.TEMPLATES.request);
 await db.close();
 });

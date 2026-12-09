@@ -8,3 +8,15 @@ test('cancellation templates have exact variable counts',()=>{assert.equal(Objec
 test('provider new booking has provider, business and client in correct order',()=>{assert.deepEqual(Object.values(wa.variables('provider_new',b,t,p)).slice(0,3),['Alex','Studio','Jane']);});
 test('all nine template IDs are valid and cancellation uses replacement',()=>{assert.equal(Object.keys(wa.TEMPLATES).length,9);for(const v of Object.values(wa.TEMPLATES))assert.match(v,/^HX[a-f0-9]{32}$/);assert.equal(wa.TEMPLATES.client_cancelled,'HX1e132f7e824cc3c71c75c4db87543f0b');});
 test('phone normalization rejects unusable numbers',()=>{assert.equal(wa.normalizeWhatsappNumber('8765825685'),'+18765825685');assert.equal(wa.normalizeWhatsappNumber('whatsapp:+16676604341'),'+16676604341');assert.equal(wa.normalizeWhatsappNumber('abc'),null);});
+
+test('all nine refreshed templates use the sender’s full placeholder mapping in order', () => {
+    const drafts = require('../frontend/src/pages/PlatformConsole/whatsappTemplateDrafts.json');
+    assert.deepEqual(Object.keys(drafts).sort(), Object.keys(wa.TEMPLATES).sort());
+    const previous = { ...b, booking_date: '2026-11-14' };
+    for (const [type, { body, samples }] of Object.entries(drafts)) {
+        const keys = Array.from(body.matchAll(/\{\{(\d+)\}\}/g), match => match[1]);
+        assert.deepEqual(keys, Object.keys(wa.variables(type, b, t, p, previous)), type);
+        assert.equal(samples.length, keys.length, type);
+        assert.doesNotMatch(body, /(^\{\{|\}\}$|[\n\t]|\}\}\s*\{\{)/, type);
+    }
+});

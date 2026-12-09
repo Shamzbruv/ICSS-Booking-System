@@ -19,7 +19,7 @@ router.put('/enabled', async (req, res) => {
         res.status(400).json({ error: error.message });
     }
 });
-router.post('/test',async(req,res)=>{try{res.json(await wa.checkConnection());}catch(e){res.status(400).json({error:'Twilio connection failed. Check the saved Account SID and Auth Token.'});}});
+router.post('/test',async(req,res)=>{try{res.json(await wa.checkConnection());}catch(e){res.status(400).json({error:e.message});}});
 router.post('/test-message',async(req,res)=>{
  const phone=wa.normalizeWhatsappNumber(req.body.phone);
  if(!phone||req.body.consent!==true)return res.status(400).json({error:'Enter your test number and confirm permission to message it.'});
@@ -29,10 +29,17 @@ router.post('/test-message',async(req,res)=>{
  const blocked=await query('SELECT phone FROM whatsapp_optouts WHERE phone=$1',[phone]);if(blocked.rows.length)return res.status(400).json({error:'This number opted out. Use a different consenting test number.'});
  const vars=wa.variables('confirmation',{id:'TEST-ONLY',name:'Test customer',service_name:'Integration test — no appointment created',booking_date:'2030-01-01',booking_time:'10:00'},{name:'ICSS Bookings test'});
  const log=await query(`INSERT INTO whatsapp_deliveries(recipient,template,variables,status,attempts) VALUES($1,'confirmation',$2,'sending',1) RETURNING id`,[phone,JSON.stringify(vars)]);
- try{const axios=require('axios');const body=new URLSearchParams({To:'whatsapp:'+phone,From:'whatsapp:'+c.from,ContentSid:c.templates.confirmation,ContentVariables:JSON.stringify(vars),StatusCallback:callbackUrl(c)});
- const response=await axios.post('https://api.twilio.com/2010-04-01/Accounts/'+c.sid+'/Messages.json',body.toString(),{auth:{username:c.sid,password:c.token},headers:{'Content-Type':'application/x-www-form-urlencoded'},timeout:15000});
- await query('UPDATE whatsapp_deliveries SET status=$2,message_sid=$3,updated_at=NOW() WHERE id=$1',[log.rows[0].id,response.data.status,response.data.sid]);res.json({status:response.data.status});
- }catch(e){await query("UPDATE whatsapp_deliveries SET status='unknown',error='Test request failed; check Twilio logs before retrying.' WHERE id=$1",[log.rows[0].id]);res.status(400).json({error:'Test message could not be confirmed. Check Twilio logs before retrying.'});}
+ let result;
+ try {
+  result = await wa.sendTemplate(c, phone, 'confirmation', vars);
+ } catch (error) {
+  const failure = wa.deliveryFailure(error);
+  await query('UPDATE whatsapp_deliveries SET status=$2,error=$3,updated_at=NOW() WHERE id=$1', [log.rows[0].id, failure.status, failure.message]);
+  return res.status(400).json({ error: failure.message });
+ }
+ const status = result.status || 'queued';
+ await query(`UPDATE whatsapp_deliveries SET status=CASE WHEN status='sending' THEN $2 ELSE status END,message_sid=$3,updated_at=NOW() WHERE id=$1`, [log.rows[0].id, status, result.sid]);
+ res.json({ status });
 });
 router.get('/history',async(req,res)=>{const r=await query(`SELECT id,tenant_id,booking_id,recipient,template,status,message_sid,error,created_at FROM whatsapp_deliveries ORDER BY id DESC LIMIT 100`);res.json({deliveries:r.rows});});
 router.get('/businesses',async(req,res)=>{const r=await query(`SELECT t.id,t.name,COALESCE(p.enabled,true) AS enabled,COALESCE(p.providers,'[]') AS providers,COALESCE(p.reminders,'[24,2]') AS reminders,COALESCE(p.daily_limit,100) AS daily_limit FROM tenants t LEFT JOIN whatsapp_preferences p ON p.tenant_id=t.id ORDER BY t.name`);res.json({businesses:r.rows});});

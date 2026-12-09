@@ -2,7 +2,7 @@ const axios = require('axios');
 const { query, transaction } = require('../db/connection');
 const { encrypt, decrypt } = require('./encryption');
 const crypto = require('crypto');
-const {callbackUrl,configureSender}=require('./whatsappConnection');
+const {callbackUrl,findSender,configureSender,twilioErrorCode,isTwilioAuthError,connectionError}=require('./whatsappConnection');
 const {normalizeWhatsappNumber}=require('./whatsappPhone');
 const TEMPLATES = {
  confirmation:'HXcdfce55e0a94b839b263ae3dfeac5c36', client_reminder:'HXfe8bf80c890570aafde1947d800aeade', provider_reminder:'HXc4f072938b0dc6f2aeb8991c18203959', provider_new:'HX25fe5c6633d8b610109f9ed704499fd8', request:'HX770edfc0063f1fe355726d335de6bae3', client_rescheduled:'HX5b8b3313bd2a90c15ace53d3f663490c', provider_rescheduled:'HX62e95b086a56e4a6b2284be45c081bc6', client_cancelled:'HX1e132f7e824cc3c71c75c4db87543f0b', provider_cancelled:'HXfd8946274c7fa800a74ea48b531e4231'
@@ -15,23 +15,26 @@ function readConfig(c) {
  return c ? {...c, token:decrypt(c.token),templates:{...TEMPLATES,...c.templates}} : {enabled:false,sid:process.env.TWILIO_ACCOUNT_SID||'',token:process.env.TWILIO_AUTH_TOKEN||'',from:process.env.TWILIO_WHATSAPP_FROM||'+16676604341',templates:TEMPLATES};
 }
 async function setupSender(settings) {
-  try { return await configureSender(settings); } catch(e) {
-   if(e.response)throw new Error('Twilio could not finish sender setup (error '+(e.response.data?.code||e.response.status)+'). Check the Account SID, Auth Token and sender number, then save again.');
-   if(e.code)throw new Error('Could not reach Twilio to finish setup. Please save again shortly.');
-   throw e;
-  }
+    await activeAccount(settings);
+    try { return await configureSender(settings); } catch (error) {
+        throw new Error(connectionError(error));
+    }
 }
 async function saveConfig(input) {
     await transaction(async db => {
         const { rows } = await db.query('SELECT config FROM whatsapp_settings WHERE id=1 FOR UPDATE');
         const current = readConfig(rows[0]?.config);
+        const sid = String(input.sid || '').trim();
+        const suppliedToken = typeof input.token === 'string' ? input.token.trim() : '';
         const next = {
             enabled: current.enabled === true,
             enabled_at: current.enabled_at,
-            sid: String(input.sid || '').trim(),
+            sid,
             from: normalizeWhatsappNumber(input.from),
-            token: input.token || current.token,
-            templates: { ...TEMPLATES, ...input.templates }
+            token: suppliedToken || (sid === current.sid ? current.token : ''),
+            templates: Object.fromEntries(Object.keys(TEMPLATES).map(type => [
+                type, String(input.templates?.[type] ?? current.templates[type]).trim()
+            ]))
         };
         if (!/^AC[a-f0-9]{32}$/i.test(next.sid) || !next.from || !next.token || next.token.length > 256) {
             throw new Error('Valid Account SID, sender number and Auth Token are required.');
@@ -45,7 +48,13 @@ async function saveConfig(input) {
             next.sender_sid = current.sender_sid;
             next.webhook_configured_at = current.webhook_configured_at;
         }
-        if (next.enabled) Object.assign(next, await setupSender(next));
+        await activeAccount(next);
+        await checkTemplateApprovals(next, current);
+        if (next.enabled && (!sameConnection || !next.webhook_configured_at)) {
+            try { Object.assign(next, await configureSender(next)); } catch (error) { throw new Error(connectionError(error)); }
+        } else if (!next.enabled) {
+            try { await findSender(next); } catch (error) { throw new Error(connectionError(error)); }
+        }
         next.token = encrypt(next.token);
         await db.query(`INSERT INTO whatsapp_settings(id,config) VALUES(1,$1)
             ON CONFLICT(id) DO UPDATE SET config=$1,updated_at=NOW()`, [JSON.stringify(next)]);
@@ -83,7 +92,71 @@ function variables(type,b,t,provider,old) {
 async function api(c,path,method='get',body) {
  return axios({url:`https://api.twilio.com/2010-04-01/Accounts/${c.sid}${path}`,method,data:body,auth:{username:c.sid,password:c.token},timeout:15000,headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:undefined});
 }
-async function checkConnection(){const c=await config();const r=await api(c,'.json');return {accountStatus:r.data.status};}
+async function activeAccount(c) {
+    if (!/^AC[a-f0-9]{32}$/i.test(c.sid) || !c.token) {
+        throw new Error('Enter the live Twilio Account SID and Auth Token first.');
+    }
+    let response;
+    try { response = await api(c, '.json'); } catch (error) {
+        throw new Error(connectionError(error));
+    }
+    const status = response.data.status;
+    if (status !== 'active') throw new Error('This Twilio account is not active. Check its status in Twilio Console.');
+    return status;
+}
+async function checkConnection() {
+    const c = await config();
+    const accountStatus = await activeAccount(c);
+    try {
+        const sender = await findSender(c);
+        return { accountStatus, senderStatus: sender.status };
+    } catch (error) {
+        throw new Error(connectionError(error));
+    }
+}
+async function checkTemplateApprovals(next, current) {
+    const changed = Object.entries(next.templates).filter(([type, sid]) => sid !== current.templates[type]);
+    await Promise.all(changed.map(async ([type, sid]) => {
+        const label = type.replaceAll('_', ' ');
+        let response;
+        try {
+            response = await axios({
+                method: 'get',
+                url: `https://content.twilio.com/v1/Content/${sid}/ApprovalRequests`,
+                auth: { username: next.sid, password: next.token },
+                timeout: 15000
+            });
+        } catch (error) {
+            if (error.response?.status === 404) throw new Error(`Twilio could not find the ${label} template in this account.`);
+            throw new Error(connectionError(error));
+        }
+        if (response.data.whatsapp?.status !== 'approved') {
+            throw new Error(`The ${label} template needs WhatsApp approval before you can save its Content SID.`);
+        }
+    }));
+}
+async function sendTemplate(c, recipient, template, vars) {
+    const body = new URLSearchParams({
+        To: 'whatsapp:' + recipient,
+        From: 'whatsapp:' + c.from,
+        ContentSid: c.templates[template],
+        ContentVariables: JSON.stringify(vars),
+        StatusCallback: callbackUrl(c)
+    });
+    const response = await api(c, '/Messages.json', 'post', body.toString());
+    return response.data;
+}
+function deliveryFailure(error) {
+    const code = twilioErrorCode(error);
+    const status = error.response?.status;
+    if (!status || status >= 500 || status === 408) {
+        return { status: 'unknown', message: 'Request outcome uncertain. Check Twilio logs before retrying.' };
+    }
+    return {
+        status: 'failed',
+        message: isTwilioAuthError(error) ? connectionError(error) : `Twilio error ${code || status}`
+    };
+}
 async function plan(e) {
  await transaction(async db=>{
  const lock=await db.query('SELECT * FROM whatsapp_events WHERE id=$1 AND processed_at IS NULL FOR UPDATE',[e.id]);if(!lock.rows.length)return;
@@ -129,9 +202,8 @@ async function tick(){
   break;
  }
  try{
- const body=new URLSearchParams({To:'whatsapp:'+d.recipient,From:'whatsapp:'+current.from,ContentSid:current.templates[d.template],ContentVariables:JSON.stringify(d.variables),StatusCallback:callbackUrl(current)});
- const r=await api(current,'/Messages.json','post',body.toString());await query(`UPDATE whatsapp_deliveries SET message_sid=$2,status=CASE WHEN status='sending' THEN $3 ELSE status END,updated_at=NOW() WHERE id=$1`,[d.id,r.data.sid,r.data.status||'queued']);
- }catch(err){if(err.response?.status===429 && d.attempts<3){await query("UPDATE whatsapp_deliveries SET status='pending',next_attempt_at=NOW()+INTERVAL '2 minutes',error='Rate limited; safe retry scheduled',updated_at=NOW() WHERE id=$1",[d.id]);continue;}await query(`UPDATE whatsapp_deliveries SET status=$2,error=$3,updated_at=NOW() WHERE id=$1`,[d.id,err.response && err.response.status<500?'failed':'unknown',err.response?.data?.code?'Twilio error '+err.response.data.code:'Request outcome uncertain; check Twilio logs.']);}
+ const r=await sendTemplate(current,d.recipient,d.template,d.variables);await query(`UPDATE whatsapp_deliveries SET message_sid=$2,status=CASE WHEN status='sending' THEN $3 ELSE status END,updated_at=NOW() WHERE id=$1`,[d.id,r.sid,r.status||'queued']);
+ }catch(err){if(err.response?.status===429 && d.attempts<3){await query("UPDATE whatsapp_deliveries SET status='pending',next_attempt_at=NOW()+INTERVAL '2 minutes',error='Rate limited; safe retry scheduled',updated_at=NOW() WHERE id=$1",[d.id]);continue;}const failure=deliveryFailure(err);await query(`UPDATE whatsapp_deliveries SET status=$2,error=$3,updated_at=NOW() WHERE id=$1`,[d.id,failure.status,failure.message]);if(isTwilioAuthError(err))break;}
  }
 }
 function startWorker(){let busy=false;const run=async()=>{if(busy)return;busy=true;try{await tick();}catch(e){console.error('[WhatsApp worker]',e.message);}finally{busy=false;}};setInterval(run,60000).unref();run();}
@@ -147,4 +219,4 @@ async function webhook(req,res){
 }
 // Booking events are captured transactionally by the database trigger. Retain the existing caller API without double-sending.
 async function sendBookingConfirmationWhatsApp(){return {queued:true};}
-module.exports={config,saveConfig,setEnabled,TEMPLATES,variables,normalizeWhatsappNumber,checkConnection,startWorker,webhook,sendBookingConfirmationWhatsApp,tick};
+module.exports={config,saveConfig,setEnabled,TEMPLATES,variables,normalizeWhatsappNumber,checkConnection,sendTemplate,deliveryFailure,startWorker,webhook,sendBookingConfirmationWhatsApp,tick};
