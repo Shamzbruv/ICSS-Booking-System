@@ -96,8 +96,8 @@ a released hostname is held for 30 days before another account can claim it.
 | Variable | Value |
 |---|---|
 | `CUSTOM_DOMAINS_ENABLED` | `false` until launch approval |
-| `PAYPAL_CUSTOM_DOMAIN_PLAN_ID` | the new plan ID |
-| `PAYPAL_CUSTOM_DOMAIN_PRICE_USD` | the plan's exact price (default `25.34`) |
+| `PAYPAL_CUSTOM_DOMAIN_PLAN_ID` | `P-43P65598VN680510HNMSFS4A` (the add-on plan the owner created; never the signup plan or the US$56.66 all-in plan `P-86Y53729XW5825611NMSFJHI`) |
+| `PAYPAL_CUSTOM_DOMAIN_PRICE_USD` | the add-on plan's exact price, e.g. `24.99` so it plus the US$31.67 main plan equals the US$56.66 all-in price (code default `25.34`). Checkout refuses to start if this differs from the live plan. |
 | `CUSTOM_DOMAIN_PRICE_JMD` / `BASE_PLAN_PRICE_JMD` | display only (`4000` / `5000`) |
 | `CUSTOM_DOMAIN_GRACE_DAYS` | `7` (pending approval) |
 | `CUSTOM_DOMAIN_AUTO_CANCEL_ON_BASE_END` | `true` (pending approval) |
@@ -106,6 +106,7 @@ a released hostname is held for 30 days before another account can claim it.
 | `CUSTOM_DOMAIN_CNAME_TARGET` | e.g. `sites.icss-sites.com` |
 | `CUSTOM_DOMAIN_ORIGIN_SECRET` | same value as the Worker's `ORIGIN_SECRET` |
 | `CUSTOM_DOMAIN_ORIGIN_HOST` | e.g. `origin.icssbookings.com` |
+| `PAYPAL_ENV` or `PAYPAL_ENVIRONMENT` | `live` in production (either name works; unset means sandbox) |
 | `PUBLIC_APP_URL` | `https://icssbookings.com` (already flagged missing in the startup log; return URLs and emails use it) |
 
 Secrets live only in Railway and Wrangler. None are sent to the browser or returned by any API; the console shows only which settings are missing.

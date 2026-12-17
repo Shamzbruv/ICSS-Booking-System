@@ -560,3 +560,12 @@ test('admin pages call the custom domain API at its real path', () => {
     assert.match(read('admin/js/admin.js'), /apiFetch\('\/api\/v1\/custom-domain'\)/);
     assert.match(read('admin/custom-domain.html'), /src="js\/customDomain\.js"/);
 });
+
+test('PayPal live mode is read from PAYPAL_ENV or Railway\'s PAYPAL_ENVIRONMENT', () => {
+    assert.equal(paypal.apiBase({ PAYPAL_ENV: 'live' }), 'https://api-m.paypal.com');
+    assert.equal(paypal.apiBase({ PAYPAL_ENVIRONMENT: 'live' }), 'https://api-m.paypal.com');
+    assert.equal(paypal.apiBase({ PAYPAL_ENVIRONMENT: 'Production' }), 'https://api-m.paypal.com');
+    assert.equal(paypal.apiBase({ PAYPAL_ENVIRONMENT: 'sandbox' }), 'https://api-m.sandbox.paypal.com');
+    assert.equal(paypal.apiBase({}), 'https://api-m.sandbox.paypal.com', 'unset stays on sandbox');
+    assert.equal(paypal.apiBase({ PAYPAL_ENV: 'sandbox', PAYPAL_ENVIRONMENT: 'live' }), 'https://api-m.sandbox.paypal.com', 'PAYPAL_ENV wins when both are set');
+});

@@ -1,7 +1,13 @@
 const axios = require('axios');
 
-function apiBase() {
-    return process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+/** Live only when PAYPAL_ENV (or Railway's PAYPAL_ENVIRONMENT) says live/production; sandbox otherwise. */
+function paypalMode(env = process.env) {
+    const value = String(env.PAYPAL_ENV || env.PAYPAL_ENVIRONMENT || '').trim().toLowerCase();
+    return ['live', 'production', 'prod'].includes(value) ? 'live' : 'sandbox';
+}
+
+function apiBase(env = process.env) {
+    return paypalMode(env) === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
 }
 
 function requireCredentials() {
@@ -134,6 +140,6 @@ async function verifySignupSubscription({ subscriptionId, signupToken, expectedP
 }
 
 module.exports = {
-    apiBase, getSubscription, verifySignupSubscription, requireCredentials,
+    apiBase, paypalMode, getSubscription, verifySignupSubscription, requireCredentials,
     getPlan, createSubscription, cancelSubscription, listSubscriptionTransactions, verifyWebhookWithPayPal,
 };
