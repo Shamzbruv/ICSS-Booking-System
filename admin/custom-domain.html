@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>ICSS Admin — Custom domain</title>
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="/css/global-theme.css">
+    <link rel="stylesheet" href="css/admin.css">
+    <link rel="manifest" href="/admin/manifest.webmanifest">
+    <meta name="theme-color" content="#7e22ce">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ICSS Bookings">
+    <link rel="apple-touch-icon" href="/admin/icons/apple-touch-icon-v2.png">
+    <script src="/admin/js/pwa.js" defer></script>
+<link rel="stylesheet" href="/css/mobile-navigation.css">
+<link rel="stylesheet" href="/css/page-help.css">
+<link rel="stylesheet" href="css/custom-domain.css">
+</head>
+<body>
+
+
+
+<!-- Mobile hamburger -->
+<button class="hamburger" id="hamburgerBtn" aria-label="Open menu"><span></span><span></span><span></span></button>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <div style="display: flex; align-items: center; gap: 10px;">
+              <img src="./favicon.png" alt="ICSS Icon" style="width: 36px; height: 36px; border-radius: 8px; object-fit: contain;">
+              <div style="display: flex; flex-direction: column; justify-content: center;">
+                <span style="font-family: 'Clash Display', sans-serif; font-weight: 700; font-size: 1.2rem; background: linear-gradient(135deg, var(--primary), var(--primary-dim)); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1;">ICSS</span>
+                <span style="font-size: 0.45rem; letter-spacing: 1px; color: var(--text-dim); font-weight: 600; line-height: 1; margin-top: 2px;">BOOKING MANAGEMENT</span>
+              </div>
+            </div>
+        <div class="brand-text">
+            <span class="brand-name" id="tenantName">Booking System</span>
+            <span class="brand-plan" id="tenantPlan"></span>
+        </div>
+    </div>
+    <nav class="sidebar-nav">
+        <a href="index.html" class="nav-item"><span class="nav-icon">⬛</span> Dashboard</a>
+        <a href="bookings.html" class="nav-item"><span class="nav-icon">📅</span> Bookings</a>
+        <a href="availability.html" class="nav-item"><span class="nav-icon">🗓️</span> Availability</a>
+        <a href="settings.html" class="nav-item"><span class="nav-icon">⚙️</span> Settings</a>
+        <a href="customize.html" class="nav-item"><span class="nav-icon">🎨</span> Website Builder</a>
+        <a href="services.html" class="nav-item"><span class="nav-icon">📦</span> Services</a>
+        <a href="shop.html" class="nav-item"><span class="nav-icon">🛍️</span> Shop</a>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar" id="userAvatar">?</div>
+            <div><div class="user-name" id="userName">—</div><div class="user-role" id="userRole">—</div></div>
+        </div>
+        <button class="logout-btn" type="button">Sign Out</button>
+    </div>
+</aside>
+
+<main class="main-content cd-page">
+<header class="page-header">
+  <div>
+    <h1 class="page-title">Custom domain</h1>
+    <p class="page-subtitle">Show your ICSS Bookings website on your own address, like www.yourbusiness.com.</p>
+  </div>
+</header>
+
+<div class="cd-loading" id="cdLoading">Loading your domain settings…</div>
+<div class="cd-banner" id="cdBanner" role="status" hidden></div>
+
+<!-- Feature switched off -->
+<section class="card cd-card" id="cdOff" hidden>
+  <h2>Coming soon</h2>
+  <p>Custom domains aren't available on your account yet. Your website is always available at <a id="cdOffIcssLink" href="#" target="_blank" rel="noopener"></a>.</p>
+</section>
+
+<div id="cdMain" hidden>
+  <!-- What it is and what it costs -->
+  <section class="card cd-card cd-intro" id="cdIntro">
+    <div class="cd-intro-text">
+      <h2>Your own web address</h2>
+      <p>Customers type your address and see your ICSS Bookings website, with a secure padlock (https). Bookings, your shop and everything else stay exactly the same.</p>
+      <ul class="cd-points">
+        <li>Your ICSS link (<a id="cdIcssLink" href="#" target="_blank" rel="noopener"></a>) keeps working.</li>
+        <li>You keep owning your domain and keep paying your domain company for it. ICSS never buys or renews it for you.</li>
+        <li>We only ask you to add or change the records shown here. Leave your email (MX), SPF/DKIM and other records alone.</li>
+      </ul>
+    </div>
+    <div class="cd-price" aria-label="Price">
+      <div class="cd-price-line"><span>ICSS Bookings plan</span><strong id="cdBasePrice">J$5,000/mo</strong></div>
+      <div class="cd-price-line"><span>Custom domain add-on</span><strong id="cdAddonPrice">+ US$25.34/mo</strong></div>
+      <div class="cd-price-line cd-price-approx"><span></span><span id="cdAddonJmd">about J$4,000</span></div>
+      <div class="cd-price-line cd-price-total"><span>About</span><strong id="cdTotalPrice">J$9,000/mo</strong></div>
+      <p class="cd-small">One custom address included. Billed by PayPal separately from your plan, with its own monthly date.</p>
+    </div>
+  </section>
+
+  <!-- Steps -->
+  <ol class="cd-steps" id="cdSteps" aria-label="Setup steps">
+    <li data-step="1">Choose address</li>
+    <li data-step="2">Pay with PayPal</li>
+    <li data-step="3">Add DNS records</li>
+    <li data-step="4">Go live</li>
+  </ol>
+
+  <!-- Step 1: choose -->
+  <section class="card cd-card" id="cdStepChoose" hidden>
+    <h2>1. Which address do you want to use?</h2>
+    <fieldset class="cd-choice">
+      <legend class="cd-small">Pick what fits you best</legend>
+      <label class="cd-option"><input type="radio" name="cdUse" value="www" checked>
+        <span><strong>My main website</strong><br><span class="cd-small">Use www.yourbusiness.com for your ICSS Bookings website. Best if you don't have another website.</span></span></label>
+      <label class="cd-option"><input type="radio" name="cdUse" value="book">
+        <span><strong>A booking address next to my current website</strong><br><span class="cd-small">Keep your current website and use book.yourbusiness.com for bookings.</span></span></label>
+    </fieldset>
+    <form id="cdCheckForm" class="cd-row" novalidate>
+      <label class="sr-only" for="cdHostname">Address</label>
+      <input id="cdHostname" class="form-input" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="www.yourbusiness.com" maxlength="253" required>
+      <button class="btn btn-secondary" type="submit" id="cdCheckBtn">Check address</button>
+    </form>
+    <p class="cd-small">Type the address only, without https://. Root addresses like yourbusiness.com aren't supported yet; use www. or book. and ask your domain company to forward the root address to it.</p>
+    <div class="cd-result" id="cdCheckResult" hidden></div>
+  </section>
+
+  <!-- Step 2: pay -->
+  <section class="card cd-card" id="cdStepPay" hidden>
+    <h2>2. Add the custom domain to your plan</h2>
+    <div class="cd-summary" id="cdPaySummary"></div>
+    <p class="cd-disclosure" id="cdDisclosure"></p>
+    <label class="cd-check"><input type="checkbox" id="cdAcceptTerms">
+      <span>I understand PayPal will charge <strong id="cdAcceptAmount">US$25.34</strong> every month for the custom domain, separately from my ICSS Bookings plan, until I cancel. I've read the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
+    <div class="cd-actions">
+      <button class="btn btn-primary" type="button" id="cdPayBtn" disabled>Continue to PayPal</button>
+      <button class="btn btn-secondary" type="button" id="cdChangeAddressBtn">Change address</button>
+    </div>
+    <div class="cd-waiting" id="cdPaymentWaiting" hidden>
+      <p><strong>Waiting for PayPal to confirm your first payment.</strong> This usually takes a minute. You don't need to pay again.</p>
+      <button class="btn btn-secondary" type="button" id="cdRecheckPaymentBtn">Check payment now</button>
+    </div>
+  </section>
+
+  <!-- Step 3: DNS -->
+  <section class="card cd-card" id="cdStepDns" hidden>
+    <h2>3. Add these records at your domain company</h2>
+    <p>Sign in where you bought <strong class="cd-domain-name"></strong> (for example Namecheap, GoDaddy or Cloudflare) and add the records below exactly as shown. Copy each value with the copy button.</p>
+    <div class="cd-records" id="cdRecords"></div>
+    <details class="cd-guide" open>
+      <summary>Step-by-step for your domain company</summary>
+      <div class="cd-tabs" role="tablist" id="cdGuideTabs">
+        <button type="button" role="tab" data-guide="namecheap" aria-selected="true">Namecheap</button>
+        <button type="button" role="tab" data-guide="godaddy" aria-selected="false">GoDaddy</button>
+        <button type="button" role="tab" data-guide="cloudflare" aria-selected="false">Cloudflare</button>
+        <button type="button" role="tab" data-guide="other" aria-selected="false">Other</button>
+      </div>
+      <div class="cd-guide-body" id="cdGuideBody"></div>
+    </details>
+    <div class="cd-leave">
+      <strong>Leave these alone:</strong> your nameservers, email (MX) records, and TXT records for SPF, DKIM or DMARC. If the "Host" already has an A, CNAME or URL Redirect record, remove only that one record, or your new record won't work.
+    </div>
+  </section>
+
+  <!-- Step 4: verify -->
+  <section class="card cd-card" id="cdStepVerify" hidden>
+    <h2>4. Verify and go live</h2>
+    <div class="cd-status" id="cdStatus"></div>
+    <div class="cd-actions">
+      <button class="btn btn-primary" type="button" id="cdRefreshBtn">Check again</button>
+      <button class="btn btn-secondary" type="button" id="cdHelpBtn">Ask ICSS for help</button>
+    </div>
+    <p class="cd-small" id="cdLastChecked"></p>
+  </section>
+
+  <!-- Connected -->
+  <section class="card cd-card cd-live" id="cdLive" hidden>
+    <div class="cd-live-head">
+      <span class="cd-dot" aria-hidden="true"></span>
+      <div>
+        <h2 id="cdLiveHost"></h2>
+        <p class="cd-small">Connected · Secure (https) · Your ICSS link still works</p>
+      </div>
+    </div>
+    <div class="cd-actions">
+      <a class="btn btn-primary" id="cdVisitLink" href="#" target="_blank" rel="noopener">Visit website ↗</a>
+      <button class="btn btn-secondary" type="button" id="cdCopyLinkBtn">Copy link</button>
+      <button class="btn btn-secondary" type="button" id="cdLiveHelpBtn">Get help</button>
+    </div>
+  </section>
+
+  <!-- Billing for the add-on -->
+  <section class="card cd-card" id="cdBilling" hidden>
+    <h2>Custom domain billing</h2>
+    <dl class="cd-facts" id="cdBillingFacts"></dl>
+    <div class="cd-actions cd-danger-zone">
+      <button class="btn btn-secondary" type="button" id="cdDisconnectBtn" hidden>Disconnect domain</button>
+      <button class="btn btn-danger" type="button" id="cdCancelBtn" hidden>Cancel add-on</button>
+    </div>
+    <p class="cd-small">Disconnecting stops using the address but doesn't stop billing. Cancelling stops future PayPal payments; your domain stays connected until the paid period ends. Your ICSS Bookings plan is not affected either way.</p>
+  </section>
+</div>
+
+<!-- Disconnect -->
+<div class="modal-overlay" id="cdDisconnectModal" role="dialog" aria-modal="true" aria-labelledby="cdDisconnectTitle">
+  <div class="modal cd-modal">
+    <h3 id="cdDisconnectTitle">Disconnect <span class="cd-domain-name"></span>?</h3>
+    <p>Visitors to this address will no longer see your website. Your ICSS link (<span class="cd-icss-url"></span>) keeps working, so share that instead.</p>
+    <p>This does <strong>not</strong> cancel the add-on payment. You can connect again later; if you do, you'll add the DNS records again.</p>
+    <div class="cd-actions">
+      <button class="btn btn-danger" type="button" id="cdConfirmDisconnect">Disconnect</button>
+      <button class="btn btn-secondary" type="button" data-close>Keep it</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cancel add-on -->
+<div class="modal-overlay" id="cdCancelModal" role="dialog" aria-modal="true" aria-labelledby="cdCancelTitle">
+  <div class="modal cd-modal">
+    <h3 id="cdCancelTitle">Cancel the custom domain add-on?</h3>
+    <p id="cdCancelImpact">PayPal will stop charging for the custom domain. Your domain keeps working until the end of the period you've paid for, then visitors will need your ICSS link.</p>
+    <label class="cd-small" for="cdCancelReason">Tell us why (optional)</label>
+    <textarea id="cdCancelReason" class="form-input" rows="2" maxlength="300"></textarea>
+    <div class="cd-actions">
+      <button class="btn btn-danger" type="button" id="cdConfirmCancel">Cancel add-on</button>
+      <button class="btn btn-secondary" type="button" data-close>Keep add-on</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help -->
+<div class="modal-overlay" id="cdHelpModal" role="dialog" aria-modal="true" aria-labelledby="cdHelpTitle">
+  <div class="modal cd-modal">
+    <h3 id="cdHelpTitle">Ask ICSS for help</h3>
+    <p class="cd-small">We'll see your domain and its latest status. Tell us where you're stuck, for example which domain company you use.</p>
+    <textarea id="cdHelpMessage" class="form-input" rows="4" maxlength="2000"></textarea>
+    <div class="cd-actions">
+      <button class="btn btn-primary" type="button" id="cdSendHelp">Send</button>
+      <button class="btn btn-secondary" type="button" data-close>Close</button>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="/js/mobile-navigation.js"></script>
+<script src="/js/page-help.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/notifications.js" defer></script>
+<script src="js/customDomain.js"></script>
+</body>
+</html>

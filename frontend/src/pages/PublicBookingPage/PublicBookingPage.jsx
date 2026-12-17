@@ -12,8 +12,11 @@ import s from './PublicBookingPage.module.css';
 import TenantWebsite from '../../site/TenantWebsite';
 import { resolveThemeKey } from '../../themes/registry';
 
-export default function PublicBookingPage() {
-  const { slug, page } = useParams();
+export default function PublicBookingPage({ hostSlug = null, notFound = false }) {
+  const params = useParams();
+  // On a custom domain the business comes from the server-verified hostname, never from the URL.
+  const slug = hostSlug || params.slug;
+  const page = notFound ? 'home' : params.page;
   const location = useLocation();
   const preview = new URLSearchParams(location.search).get('preview') === '1';
 
@@ -66,7 +69,7 @@ export default function PublicBookingPage() {
       services={services}
       themeKey={resolveThemeKey(tenant)}
       savedSite={tenant.site}
-      basePath={`/${slug}`}
+      basePath={hostSlug ? '' : `/${slug}`}
       pageParam={page}
       preview={preview}
     />

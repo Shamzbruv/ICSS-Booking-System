@@ -16,7 +16,32 @@ const PlatformConsole   = lazy(() => import('./pages/PlatformConsole/PlatformCon
 const ForgotPassword    = lazy(() => import('./pages/Auth/ForgotPassword'));
 const ResetPassword     = lazy(() => import('./pages/Auth/ResetPassword'));
 
+// On a verified custom domain the server embeds the business it belongs to. The website then
+// lives at the domain root (/, /about, /book …) instead of /:slug, and no ICSS pages are routed.
+function readCustomHost() {
+  try {
+    const node = document.getElementById('tenant-host');
+    const data = node ? JSON.parse(node.textContent) : null;
+    return data && typeof data.slug === 'string' && data.host === window.location.hostname ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+const customHost = readCustomHost();
+
 function App() {
+  if (customHost) {
+    return (
+      <Suspense fallback={<LoadingOverlay />}>
+        <Routes>
+          <Route path="/manage" element={<ManageBooking />} />
+          <Route path="/:page?" element={<PublicBookingPage hostSlug={customHost.slug} />} />
+          <Route path="*" element={<PublicBookingPage hostSlug={customHost.slug} notFound />} />
+        </Routes>
+      </Suspense>
+    );
+  }
   return (
     <Suspense fallback={<LoadingOverlay />}>
       <Routes>

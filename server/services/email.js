@@ -635,7 +635,8 @@ async function sendBookingCompletedEmail(booking, tenant, options) {
         console.warn('[Email] Completion invoice could not be attached:', err.message);
         return null;
     });
-    const feedbackUrl = reviewUrl(booking, tenant);
+    const siteBase = await require('./customDomainService').tenantSiteBase(tenant).catch(() => null);
+    const feedbackUrl = reviewUrl(booking, tenant, siteBase);
     const sent = await resend.emails.send({
         from: getSenderAddress('appointments', brand),
         to: [recipient],
@@ -1080,6 +1081,21 @@ async function sendSupportJobStatusEmail({ to, tenantName, subject, status, note
     return true;
 }
 
+
+/** Platform-to-business email about the Custom Domain add-on (billing, DNS and activation). */
+async function sendCustomDomainEmail({ to, subject, heading, paragraphs = [], action = null }) {
+    const resend = getResend();
+    const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
+    if (!resend || !recipients.length) return false;
+    const safe = value => escapeHtml(String(value || ''));
+    const button = action?.url ? `<p style="margin:28px 0"><a href="${safe(action.url)}" style="background:#6d28d9;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">${safe(action.label || 'Open ICSS Bookings')}</a></p>` : '';
+    await resend.emails.send({
+        from: 'ICSS Bookings <noreply@icssbookings.com>', to: recipients, subject,
+        html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#1a1a1a"><h2 style="margin-bottom:16px">${safe(heading)}</h2>${paragraphs.map(text => `<p style="font-size:15px;line-height:1.6">${safe(text)}</p>`).join('')}${button}<p style="color:#777;font-size:13px">ICSS Bookings · Custom domain</p></div>`,
+        text: [heading, ...paragraphs, action?.url ? `${action.label || 'Open'}: ${action.url}` : ''].filter(Boolean).join('\n\n'),
+    });
+    return true;
+}
 
 // ── Rescheduling & client self-service ────────────────────────────────────────
 function bookingTimeText(booking) {
@@ -1585,6 +1601,7 @@ async function sendNewsletterEmail({ brand, email, subject, html, text, headers,
 }
 
 module.exports = {
+    sendCustomDomainEmail,
     sendShopOrderPlacedEmails,
     sendShopOrderStatusEmail,
     sendShopOrderTeamNotice,

@@ -115,6 +115,7 @@ async function initDatabase() {
         console.log('🔗 Connected to PostgreSQL database.');
         await runMigrations(client);
         await require('./consultations').migrateConsultations(client);
+        await require('./customDomainsSchema').migrateCustomDomains(client);
         await require('./maintenance').runDatabaseMaintenance(client);
         console.log('✅ Database schema up to date.');
     } catch (err) {

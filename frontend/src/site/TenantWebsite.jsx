@@ -252,7 +252,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
       node?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    const path = pageId === 'home' ? basePath : `${basePath}/${pageId}`;
+    const path = pageId === 'home' ? (basePath || '/') : `${basePath}/${pageId}`;
     navigate(`${path}${searchFor(serviceId)}`);
     if (hash) window.setTimeout(() => document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth' }), 120);
   }, [basePath, navigate, onePage, searchFor, specialPage]);
@@ -269,7 +269,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
 
   const SiteLink = useMemo(() => function SiteLinkInner({ target, serviceId, className, children, field, globalField }) {
     const { page, hash } = resolveTarget(target);
-    const href = onePage && page !== 'shop' ? `#${hash || `page-${page}`}` : `${page === 'home' ? basePath : `${basePath}/${page}`}${hash ? `#${hash}` : ''}`;
+    const href = onePage && page !== 'shop' ? `#${hash || `page-${page}`}` : `${page === 'home' ? (basePath || '/') : `${basePath}/${page}`}${hash ? `#${hash}` : ''}`;
     return (
       <a data-site-global={globalField} data-site-field={field} href={href} className={className} onClick={(event) => { event.preventDefault(); navigateTo(page, { serviceId, hash }); }}>
         {children}
@@ -377,7 +377,7 @@ export default function TenantWebsite({ tenant, services, themeKey, savedSite, b
     if (shopMain) {
       return <div ref={rootRef} className={s.site} style={siteCssVars(site.style)}>
         <div className={s.legacyShopBar}>
-          <a href={basePath} onClick={(e) => { e.preventDefault(); navigate(basePath); }}>← {site.brand.name || tenant.name}</a>
+          <a href={basePath || '/'} onClick={(e) => { e.preventDefault(); navigate(basePath || '/'); }}>← {site.brand.name || tenant.name}</a>
           {shopEnabled && <button type="button" className={s.navCart} onClick={() => setCartOpen(true)} aria-label={`Cart, ${cart.count} items`}>🛒<span className={s.navCartCount}>{cart.count}</span></button>}
         </div>
         {shopMain}

@@ -5,8 +5,10 @@ const { query } = require('../db/connection');
 const { MEDIA_RULES } = require('../services/media');
 const {
     CARD_HEIGHT, CARD_WIDTH, brandAssets, buildSiteMetadata, cardBackground, isTenantSlug,
-    renderContent, renderHead, renderTenantLinks, renderTenantSitemap
+    renderContent, renderHead, renderTenantLinks, renderTenantSitemap, renderHostSitemap, safeJson
 } = require('../services/tenantSeo');
+const customDomains = require('../services/customDomainService');
+const { getCustomDomainConfig } = require('../services/customDomainConfig');
 
 async function findPublicTenant(slug) {
     if (!isTenantSlug(slug)) return null;
@@ -63,33 +65,64 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
     }
 
     async function tenantPage(req, res) {
-        const slug = req.params[0];
-        const page = req.params[1] || 'home';
+        return renderTenantPage(req, res, { slug: req.params[0], page: req.params[1] || 'home', rawPage: req.params[1] });
+    }
+
+    /**
+     * Render one website page. On the platform domain the URL is /:slug/:page; on a verified custom
+     * domain (host set by the custom-host middleware) it is /:page and the slug comes from the domain.
+     */
+    async function renderTenantPage(req, res, { slug, page, rawPage, host = null }) {
         const tenant = await findPublicTenant(slug);
         if (!tenant) return notFound(res);
 
-        if (req.query.preview === '1') {
+        if (req.query.preview === '1' && !host) {
             return res.set({'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store'}).sendFile(indexFile);
         }
-        if (req.path.endsWith('/') || req.params[1] === 'home') {
+        if (req.path.length > 1 && req.path.endsWith('/') || rawPage === 'home') {
             const queryString = req.originalUrl.slice(req.path.length);
-            return res.redirect(308, (page === 'home' ? '/' + slug : '/' + slug + '/' + page) + queryString);
+            const prefix = host ? '' : '/' + slug;
+            return res.redirect(308, (page === 'home' ? (prefix || '/') : prefix + '/' + page) + queryString);
         }
 
+        const siteBase = host ? `https://${host}` : await customDomains.tenantSiteBase(tenant);
         const [{ rows: services }, assets, shell] = await Promise.all([
             query('SELECT name, description FROM services WHERE tenant_id = $1 AND active = true ORDER BY name LIMIT 30', [tenant.id]),
             resolveAssets(tenant),
             readShell()
         ]);
-        const metadata = buildSiteMetadata(tenant, services, assets);
+        const platformBase = `${getCustomDomainConfig().platformOrigin}/${slug}`;
+        const metadata = buildSiteMetadata(tenant, services, assets, { siteBase: siteBase === platformBase ? null : siteBase });
         const pageData = metadata.pages[page];
-        const head = renderHead(metadata, page, slug);
+        let head = renderHead(metadata, page, slug);
+        if (host) head += `\n<script type="application/json" id="tenant-host">${safeJson({ slug, host })}</script>`;
         const initialContent = renderContent(metadata, page);
         const html = shell
             .replace(/<!-- SITE_HEAD_START -->[\s\S]*?<!-- SITE_HEAD_END -->/, () => head)
             .replace('<div id="root"></div>', () => `<div id="root">${initialContent}</div>`);
         if (pageData.robots.startsWith('noindex')) res.set('X-Robots-Tag', pageData.robots);
-        return res.set('Cache-Control', 'no-cache').type('html').send(html);
+        // Responses vary by host: never let a shared cache hand one business's page to another domain.
+        return res.set({ 'Cache-Control': 'no-cache', Vary: 'Host' }).type('html').send(html);
+    }
+
+    /** /sitemap.xml and /robots.txt on a custom domain. */
+    async function hostSitemap(req, res, { slug, host }) {
+        const { rows } = await query(
+            `SELECT slug, is_test_account, site_config, to_jsonb(tenants)->'shop_settings' AS shop_settings,
+                    EXISTS (SELECT 1 FROM services WHERE tenant_id = tenants.id AND active = true) AS has_services
+             FROM tenants WHERE slug=$1 AND active = true`, [slug]);
+        if (!rows[0]) return notFound(res);
+        res.set({ 'Cache-Control': 'public, max-age=300', Vary: 'Host' }).type('application/xml').send(renderHostSitemap(rows[0], `https://${host}`));
+    }
+
+    function hostRobots(req, res, { host }) {
+        res.set({ 'Cache-Control': 'public, max-age=3600', Vary: 'Host' }).type('text/plain')
+            .send(`User-agent: *\nAllow: /\nDisallow: /order\nDisallow: /api/\nSitemap: https://${host}/sitemap.xml\n`);
+    }
+
+    function hostShell(req, res, { slug, host }) {
+        return readShell().then(shell => res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', Vary: 'Host' }).type('html')
+            .send(shell.replace('</head>', () => `<script type="application/json" id="tenant-host">${safeJson({ slug, host })}</script></head>`)));
     }
 
     async function shareCard(req, res) {
@@ -164,12 +197,15 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
                          EXISTS (SELECT 1 FROM services WHERE tenant_id = tenants.id AND active = true) AS has_services
                    FROM tenants WHERE active = true AND is_test_account IS DISTINCT FROM true ORDER BY slug`)
         ]);
-        const entries = renderTenantSitemap(rows);
+        const live = getCustomDomainConfig().enabled
+            ? (await query(`SELECT t.slug FROM tenant_domains d JOIN tenants t ON t.id=d.tenant_id WHERE d.status='active' AND d.suspended_by_platform=false`)).rows.map(row => row.slug)
+            : [];
+        const entries = renderTenantSitemap(rows, { exclude: new Set(live) });
         const xml = marketing.replace('</urlset>', () => `${entries ? entries + '\n' : ''}</urlset>`);
         res.set('Cache-Control', 'public, max-age=300').type('application/xml').send(xml);
     }
 
-    return { homepage, tenantPage, shareCard, sitemap, drivingLessonsPreview };
+    return { homepage, tenantPage, renderTenantPage, hostSitemap, hostRobots, hostShell, shareCard, sitemap, drivingLessonsPreview, notFound };
 }
 
 module.exports = { createTenantSiteHandlers };

@@ -672,6 +672,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const after = shopNav.querySelector('[href="services.html"]');
         if (after) after.after(link); else shopNav.appendChild(link);
     }
+    ensureCustomDomainEntry();
     ensureHelpMenuEntry();
     polishAdminNavigation();
     if (getToken() && document.querySelector('.sidebar-nav')) {
@@ -686,9 +687,55 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// Custom domain add-on: nav entry plus a short card on Settings and the Website Builder,
+// shown only when the platform has switched the feature on.
+async function ensureCustomDomainEntry() {
+    if (!getToken() || getUser()?.role !== 'tenant_admin') return;
+    const page = location.pathname.split('/').pop() || 'index.html';
+    let enabled = null;
+    try {
+        const cached = JSON.parse(sessionStorage.getItem('icss.cd.enabled') || 'null');
+        if (cached && Date.now() - cached.at < 10 * 60 * 1000) enabled = cached.enabled;
+    } catch { /* storage unavailable */ }
+    if (enabled === null && ['settings.html', 'customize.html', 'custom-domain.html'].includes(page)) {
+        try {
+            enabled = Boolean((await apiFetch('/api/v1/custom-domain')).enabled);
+            sessionStorage.setItem('icss.cd.enabled', JSON.stringify({ enabled, at: Date.now() }));
+        } catch { enabled = false; }
+    }
+    if (!enabled) return;
+    const nav = document.querySelector('.sidebar-nav');
+    if (nav && !nav.querySelector('[href="custom-domain.html"]')) {
+        const link = document.createElement('a');
+        link.href = 'custom-domain.html';
+        link.className = 'nav-item' + (page === 'custom-domain.html' ? ' active' : '');
+        link.innerHTML = '<span class="nav-icon" aria-hidden="true"></span> <span>Custom domain</span>';
+        const after = nav.querySelector('[href="customize.html"]');
+        if (after) after.after(link); else nav.appendChild(link);
+        polishAdminNavigation();
+    }
+    if (['settings.html', 'customize.html'].includes(page) && !document.getElementById('customDomainEntry')) {
+        const header = document.querySelector('.page-header');
+        if (!header) return;
+        const card = document.createElement('a');
+        card.id = 'customDomainEntry';
+        card.href = 'custom-domain.html';
+        card.className = 'card';
+        card.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;margin:0 0 16px;text-decoration:none;color:inherit';
+        const text = document.createElement('span');
+        const strong = document.createElement('strong');
+        strong.textContent = 'Use your own web address';
+        text.append(strong, document.createElement('br'), 'Show your website on www.yourbusiness.com — manage your custom domain.');
+        const arrow = document.createElement('span');
+        arrow.textContent = '→';
+        card.append(text, arrow);
+        header.after(card);
+    }
+}
+
 // One visual language across every existing admin navigation entry.
 function polishAdminNavigation() {
-    const icons = { 'index.html': 'dashboard', 'bookings.html': 'calendar', 'clients.html': 'users', 'patients.html': 'users', 'newsletter.html': 'users', 'availability.html': 'calendar', 'settings.html': 'settings', 'customize.html': 'layout', 'services.html': 'box', 'tenants.html': 'building', 'contracts.html': 'pen', 'invoices.html': 'receipt', 'shop.html': 'bag' };
+    const icons = { 'index.html': 'dashboard', 'bookings.html': 'calendar', 'clients.html': 'users', 'patients.html': 'users', 'newsletter.html': 'users', 'availability.html': 'calendar', 'settings.html': 'settings', 'customize.html': 'layout', 'services.html': 'box', 'tenants.html': 'building', 'contracts.html': 'pen', 'invoices.html': 'receipt', 'shop.html': 'bag', 'custom-domain.html': 'globe' };
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(item => {
         const key = (item.getAttribute('href') || '').split('?')[0].split('/').pop();
         const icon = icons[key] || (item.id === 'helpNavBtn' ? 'help' : null);

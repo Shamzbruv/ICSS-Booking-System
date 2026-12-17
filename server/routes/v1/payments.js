@@ -76,19 +76,45 @@ function crc32(buf) {
     return ((crc ^ 0xFFFFFFFF) >>> 0);
 }
 
+const PAYPAL_CERT_HOSTS = new Set([
+    'api.paypal.com', 'api-m.paypal.com', 'api.sandbox.paypal.com', 'api-m.sandbox.paypal.com', 'www.paypalobjects.com',
+]);
+const certCache = new Map();
+
+/** Exact-host check: rejects look-alikes such as https://api.paypal.com.evil.example or user@host tricks. */
+function trustedCertUrl(raw) {
+    let url;
+    try { url = new URL(String(raw || '')); } catch { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+    if (!PAYPAL_CERT_HOSTS.has(url.hostname.toLowerCase())) return null;
+    return url;
+}
+
 /**
- * Fetch a PEM certificate from a URL (PayPal cert endpoint).
+ * Fetch a PEM certificate from PayPal. No redirects, bounded size and time, cached per URL.
  */
-function fetchCert(url) {
+function fetchCert(rawUrl) {
+    const url = trustedCertUrl(rawUrl);
+    if (!url) return Promise.reject(new Error('Untrusted cert URL (signature check refused).'));
+    const cached = certCache.get(url.href);
+    if (cached && Date.now() - cached.at < 6 * 60 * 60 * 1000) return Promise.resolve(cached.pem);
     return new Promise((resolve, reject) => {
-        if (!url.startsWith('https://www.paypalobjects.com') && !url.startsWith('https://api.paypal.com')) {
-            return reject(new Error('Untrusted cert URL: ' + url));
-        }
-        https.get(url, (res) => {
+        const request = https.get(url, { timeout: 10000 }, (res) => {
+            if (res.statusCode !== 200) { res.resume(); return reject(new Error(`PayPal certificate request failed (${res.statusCode}); signature not verified.`)); }
             let data = '';
-            res.on('data', chunk => data += chunk);
-            res.on('end', () => resolve(data));
-        }).on('error', reject);
+            res.setEncoding('utf8');
+            res.on('data', chunk => {
+                data += chunk;
+                if (data.length > 64 * 1024) { request.destroy(); reject(new Error('PayPal certificate too large; signature not verified.')); }
+            });
+            res.on('end', () => {
+                if (!data.includes('BEGIN CERTIFICATE')) return reject(new Error('PayPal certificate is invalid; signature not verified.'));
+                certCache.set(url.href, { pem: data, at: Date.now() });
+                resolve(data);
+            });
+        });
+        request.on('timeout', () => request.destroy(new Error('PayPal certificate request timed out; signature not verified.')));
+        request.on('error', reject);
     });
 }
 
@@ -148,6 +174,12 @@ router.post('/paypal/webhook', async (req, res) => {
             return res.json({ received: true, duplicate: true });
         }
         claimedEventId = paypalEvent.id;
+
+        // Custom Domain add-on events are handled first and never reach base billing or signup provisioning.
+        const { handleAddonWebhook } = require('../../services/customDomainBilling');
+        if (await handleAddonWebhook(paypalEvent)) {
+            return res.json({ received: true, addon: true });
+        }
 
         const { handlePayPalWebhookEvent } = require('../../services/subscription');
         await handlePayPalWebhookEvent(paypalEvent);
@@ -612,4 +644,5 @@ router.post('/deposit/verify', paymentLimiter, async (req, res) => {
 
 
 
+router._test = { trustedCertUrl, fetchCert };
 module.exports = router;

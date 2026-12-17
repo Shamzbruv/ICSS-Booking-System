@@ -76,12 +76,12 @@ async function resolveTenantById(id) {
  */
 function extractSlugFromHost(host) {
     if (!host) return null;
-    const parts = host.split('.');
-    // Expect at least subdomain.domain.tld (3 parts)
-    if (parts.length >= 3) {
-        return parts[0].toLowerCase();
-    }
-    return null;
+    // Only platform-owned subdomains (slug.icssbookings.com) carry a tenant slug. Never infer a
+    // business from the first label of any other hostname (customer domains, Railway domains, www).
+    const name = String(host).toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+    const match = name.match(/^([a-z0-9-]{2,50})\.icssbookings\.com$/);
+    if (!match || match[1] === 'www') return null;
+    return match[1];
 }
 
 /**
@@ -90,6 +90,27 @@ function extractSlugFromHost(host) {
  * should skip this middleware by being mounted before it or using a bypass flag.
  */
 async function tenantResolver(req, res, next) {
+    // ── Verified custom domain: the domain decides the business, headers can't override it ──
+    if (req.customDomain) {
+        try {
+            const tenant = await resolveTenantById(req.customDomain.tenantId);
+            if (!tenant) return res.status(404).json({ error: 'Website not found.' });
+            const headerId = req.headers['x-tenant-id'];
+            const headerSlug = req.headers['x-tenant-slug'];
+            if ((headerId && headerId !== tenant.id) || (headerSlug && headerSlug !== tenant.slug)) {
+                return res.status(403).json({ error: 'This request does not match the website address.' });
+            }
+            if (req.user?.tenant_id && req.user.tenant_id !== tenant.id) {
+                return res.status(403).json({ error: 'Access denied: Cross-tenant request rejected.' });
+            }
+            req.tenant = tenant;
+            return next();
+        } catch (err) {
+            console.error('[TenantResolver] Error:', err.message);
+            return res.status(500).json({ error: 'Failed to resolve tenant context.' });
+        }
+    }
+
     // ── Special bypass for tenant provisioning endpoint ───────────────────────
     // Allow unauthenticated tenant creation (the endpoint itself validates an admin key)
     if (req.path === '/tenants' && req.method === 'POST') {
@@ -166,4 +187,4 @@ function invalidateTenantCache(slug) {
     tenantCache.delete(slug);
 }
 
-module.exports = { tenantResolver, invalidateTenantCache };
+module.exports = { tenantResolver, invalidateTenantCache, extractSlugFromHost };

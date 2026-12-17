@@ -11,10 +11,10 @@ function verifyReviewToken(token, tenantId) {
     if (claims.tenantId !== tenantId || !/^[0-9a-f-]{36}$/i.test(claims.sub || '')) throw new Error('Invalid review invitation.');
     return claims.sub;
 }
-function reviewUrl(booking, tenant) {
-    const base = String(process.env.PUBLIC_APP_URL || process.env.BASE_URL || 'https://icssbookings.com').replace(/\/$/, '');
+function reviewUrl(booking, tenant, siteBase = null) {
+    const base = siteBase || `${String(process.env.PUBLIC_APP_URL || process.env.BASE_URL || 'https://icssbookings.com').replace(/\/$/, '')}/${encodeURIComponent(tenant.slug)}`;
     // The invitation stays in the URL fragment so it is not sent in server logs or referrers.
-    return `${base}/${encodeURIComponent(tenant.slug)}/book#review=${encodeURIComponent(reviewToken(booking))}`;
+    return `${base}/book#review=${encodeURIComponent(reviewToken(booking))}`;
 }
 function reviewerName(name) {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);

@@ -15,6 +15,7 @@ import { ConsoleProvider, useConsole } from './ConsoleContext';
 import ImpersonationBanner from './ImpersonationBanner';
 import WhatsAppSettings from './WhatsAppSettings';
 import Announcements from './Announcements';
+import CustomDomains from './CustomDomains';
 import ConsultationWorkspace from '../Consultations/ConsultationWorkspace';
 import TenantDrawer from './TenantDrawer';
 import InstallPlatformApp from './InstallPlatformApp';
@@ -74,6 +75,7 @@ const NAV = [
   { id: 'announcements', icon: 'message', label: 'Announcements' },
   { id: 'payments',   icon: 'payment', label: 'Payments' },
   { id: 'whatsapp',   icon: 'message', label: 'WhatsApp' },
+  { id: 'domains',    icon: 'globe', label: 'Custom Domains' },
   { id: 'audit',      icon: 'receipt', label: 'Audit Log' },
   { id: 'team',       icon: 'users', label: 'Developer Admins', ownerOnly: true },
   { id: 'contracts',  icon: 'pen', label: 'Contracts', ownerOnly: true },
@@ -573,6 +575,7 @@ function InfoRow({ label, value }) {
 const VIEW_MAP = {
   announcements: <Announcements />,
   whatsapp: <WhatsAppSettings />,
+  domains: <CustomDomains />,
   dashboard:<DashboardView />,
   tenants:  <TenantsView />,
   themes:   <ThemesView />,
