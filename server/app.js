@@ -63,6 +63,21 @@ app.use(cors({
     credentials: true
 }));
 
+// ─── Custom domains ───────────────────────────────────────────────────────────
+// Recognises verified customer hostnames (signed by the Cloudflare Worker) and serves only that
+// business's public website there. Ordinary icssbookings.com requests pass straight through.
+const { createCustomHostMiddleware } = require('./middleware/customHost');
+app.use(createCustomHostMiddleware({
+    frontendDist: path.join(__dirname, '../frontend/dist'),
+    publicDir: path.join(__dirname, '../public'),
+    getSites: () => tenantSites,
+    mediaBelongsTo: async (id, tenantId) => {
+        const { query } = require('./db/connection');
+        const { rows } = await query('SELECT 1 FROM tenant_media WHERE id=$1 AND tenant_id=$2', [id, tenantId]);
+        return rows.length > 0;
+    },
+}));
+
 // ─── Body Parsing ─────────────────────────────────────────────────────────────
 // Capture raw body for PayPal webhook signature verification (must come before express.json)
 app.use('/api/v1/payments/paypal/webhook', express.raw({ type: 'application/json' }), (req, res, next) => {
@@ -75,6 +90,10 @@ app.use(express.urlencoded({ extended: true }));
 
 // ─── Rate Limiting ────────────────────────────────────────────────────────────
 app.use('/api/', rateLimiter);
+// On a custom domain the newsletter form may only subscribe to that business's own list.
+app.use('/api/v1/newsletter/subscribe', (req, res, next) => (
+    req.customDomain && req.body?.slug !== req.customDomain.slug ? res.status(403).json({ error: 'Newsletter signup is unavailable.' }) : next()
+));
 const newsletter = require('./routes/v1/newsletter');
 app.use('/api/v1/newsletter', newsletter.publicRouter);
 app.use('/api/v1/service-followups', require('./routes/v1/serviceFollowups'));
@@ -161,6 +180,7 @@ app.use('/api/v1/partners',     partnerRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/manage',        manageRoutes);
 app.use('/api/v1/shop',          shopRoutes);
+app.use('/api/v1/custom-domain', require('./routes/v1/customDomain'));
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {

@@ -116,7 +116,9 @@ function tenantDisplayName(tenant) {
     return plainText(tenant.site_config?.brand?.name, 100) || plainText(tenant.name, 100) || tenant.slug;
 }
 
-function buildSiteMetadata(tenant, services, resolvedAssets) {
+function buildSiteMetadata(tenant, services, resolvedAssets, { siteBase = null } = {}) {
+    // siteBase is the business's verified custom domain origin when one is live (canonical URLs follow it).
+    const siteUrl = page => (siteBase ? siteBase + (page === 'home' ? '' : '/' + page) : pageUrl(tenant.slug, page));
     const site = tenant.site_config || {};
     const name = tenantDisplayName(tenant);
     const location = plainText(site.contact?.address ?? tenant.branding?.location, 150);
@@ -146,7 +148,7 @@ function buildSiteMetadata(tenant, services, resolvedAssets) {
             page === 'book' ? `Book online with ${name}.${serviceNames ? ' Services include ' + serviceNames + '.' : ' View services and available appointments.'}`
                 : content.excerpts[0] || `${page === 'about' ? 'Learn more about' : 'See the work of'} ${name}.`, 165);
         pages[page] = {
-            ...content, title, description: pageDescription, url: pageUrl(tenant.slug, available ? page : 'home'),
+            ...content, title, description: pageDescription, url: siteUrl(available ? page : 'home'),
             robots: indexable && (available || publishedPages.length === 1 && page === 'book')
                 ? (available ? 'index, follow, max-image-preview:large' : 'index, follow') : 'noindex, follow'
         };
@@ -159,12 +161,12 @@ function buildSiteMetadata(tenant, services, resolvedAssets) {
         heading: shopTitle, excerpts: [plainText(shop.intro, 240)].filter(Boolean),
         title: plainText(`${shopTitle} | ${name}`, 110),
         description: plainText(shop.intro, 165) || plainText(`Shop online with ${name}. Choose pickup or delivery anywhere in Jamaica.`, 165),
-        url: pageUrl(tenant.slug, shop.enabled === true ? 'shop' : 'home'),
+        url: siteUrl(shop.enabled === true ? 'shop' : 'home'),
         robots: indexable && shop.enabled === true ? 'index, follow, max-image-preview:large' : 'noindex, follow'
     };
     pages.order = {
         heading: 'Your order', excerpts: [], title: plainText(`Your order | ${name}`, 110),
-        description: `Track your order with ${name}.`, url: pageUrl(tenant.slug, 'order'), robots: 'noindex, nofollow'
+        description: `Track your order with ${name}.`, url: siteUrl('order'), robots: 'noindex, nofollow'
     };
     return { brand, pages, publishedPages, services: serviceList, site };
 }
@@ -253,12 +255,23 @@ function renderTenantLinks(tenants) {
     </nav>`;
 }
 
-function renderTenantSitemap(tenants) {
-    const urls = tenants.filter(isIndexable).flatMap(tenant => pageList(tenant.site_config || {}).map(page => pageUrl(tenant.slug, page)));
+function renderTenantSitemap(tenants, { exclude = new Set() } = {}) {
+    // Businesses with a live custom domain publish their own sitemap on that domain.
+    const urls = tenants.filter(tenant => isIndexable(tenant) && !exclude.has(tenant.slug))
+        .flatMap(tenant => pageList(tenant.site_config || {}).map(page => pageUrl(tenant.slug, page)));
     return urls.map(url => `  <url><loc>${escapeHtml(url)}</loc></url>`).join('\n');
+}
+
+/** Sitemap served on a business's own custom domain. */
+function renderHostSitemap(tenant, siteBase) {
+    if (!isIndexable(tenant)) return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>';
+    const pages = pageList(tenant.site_config || {});
+    if (tenant.shop_settings?.enabled === true) pages.push('shop');
+    const urls = pages.map(page => siteBase + (page === 'home' ? '' : '/' + page));
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(url => `  <url><loc>${escapeHtml(url)}</loc></url>`).join('\n')}\n</urlset>`;
 }
 
 module.exports = {
     APP_ROUTES, CARD_HEIGHT, CARD_WIDTH, brandAssets, buildSiteMetadata, cardBackground, isTenantSlug,
-    renderContent, renderHead, renderTenantLinks, renderTenantSitemap
+    renderContent, renderHead, renderTenantLinks, renderTenantSitemap, renderHostSitemap, isIndexable, safeJson
 };

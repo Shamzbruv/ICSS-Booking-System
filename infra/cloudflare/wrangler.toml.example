@@ -1,0 +1,16 @@
+# Copy to wrangler.toml, fill in, then: npx wrangler deploy
+# Secret (never in this file):  npx wrangler secret put ORIGIN_SECRET
+name = "icss-custom-domains"
+main = "custom-domain-worker.js"
+compatibility_date = "2025-06-01"
+
+# Route on the SaaS zone so every custom hostname reaches the Worker.
+# Recommended: a separate zone used only for customer sites (e.g. "icss-sites.com",
+# CNAME target "sites.icss-sites.com"), so the main ICSS website never runs through this Worker.
+routes = [
+  { pattern = "*/*", zone_name = "icss-sites.com" }
+]
+
+[vars]
+ORIGIN_HOST = "origin.icssbookings.com"
+PLATFORM_HOSTS = "icssbookings.com,www.icssbookings.com"

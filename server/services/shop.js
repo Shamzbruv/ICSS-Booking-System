@@ -432,8 +432,15 @@ function appBaseUrl() {
     return String(process.env.PUBLIC_APP_URL || process.env.BASE_URL || 'https://icssbookings.com').replace(/\/+$/, '');
 }
 
-function trackUrl(order, slug) {
-    return `${appBaseUrl()}/${encodeURIComponent(slug)}/order#t=${encodeURIComponent(orderToken(order))}`;
+function trackUrl(order, slug, siteBase = null) {
+    const base = siteBase || `${appBaseUrl()}/${encodeURIComponent(slug)}`;
+    return `${base}/order#t=${encodeURIComponent(orderToken(order))}`;
+}
+
+/** Tracking link on the business's live custom domain when it has one, otherwise on icssbookings.com. */
+async function trackUrlFor(order, tenant) {
+    const base = await require('./customDomainService').tenantSiteBase(tenant).catch(() => null);
+    return trackUrl(order, tenant.slug, base);
 }
 
 function orderNumberText(order) {
@@ -445,6 +452,7 @@ function paymentLabel(key) {
 }
 
 module.exports = {
+    trackUrlFor,
     PARISHES,
     DELIVERY_PRESETS,
     PRESET_KEYS,

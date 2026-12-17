@@ -63,6 +63,10 @@ async function initQueue() {
     const pendingEmails = await query(`SELECT id FROM email_outbox WHERE status IN ('pending','failed','sending') AND next_attempt_at<=NOW() ORDER BY created_at LIMIT 100`);
     for (const row of pendingEmails.rows) await boss.send('email-outbox', { outboxId:row.id }, QUEUE_RETRY_OPTIONS['email-outbox']);
 
+    // Custom domain add-on: billing reconciliation and DNS/TLS monitoring (only when switched on).
+    await require('./customDomainJobs').registerCustomDomainJobs(boss)
+        .catch(err => console.error('[pg-boss] Custom domain jobs not started:', err.message));
+
     return boss;
 }
 

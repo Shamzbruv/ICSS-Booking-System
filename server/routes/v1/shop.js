@@ -335,7 +335,7 @@ async function createOrder(tenant, body, { assisted = false, user = null } = {})
 
     const { order, lines, touched } = created;
     const payment = paymentDetails(tenant, order);
-    const trackUrl = shop.trackUrl(order, tenant.slug);
+    const trackUrl = await shop.trackUrlFor(order, tenant);
 
     // Follow-ups never block the order.
     (async () => {
@@ -704,7 +704,7 @@ async function orderDetail(tenant, order) {
         transitions: next.filter((s) => s !== 'ready_for_pickup' || order.delivery_kind === 'pickup').filter((s) => s !== 'shipped' || order.delivery_kind !== 'pickup')
             .map((s) => ({ status: s, label: shop.ORDER_STATUSES[s].label })),
         payment: paymentDetails(tenant, order),
-        trackUrl: shop.trackUrl(order, tenant.slug)
+        trackUrl: await shop.trackUrlFor(order, tenant)
     };
 }
 
@@ -756,7 +756,7 @@ async function itemsFor(orderId) {
 async function emailCustomer(tenant, order, status, note) {
     const items = await itemsFor(order.id);
     const attach = ['confirmed', 'completed'].includes(status) ? await orderInvoiceAttachment(order, items, tenant).catch(() => null) : null;
-    return sendShopOrderStatusEmail(order, items, tenant, { status, note, trackUrl: shop.trackUrl(order, tenant.slug), attachment: attach });
+    return sendShopOrderStatusEmail(order, items, tenant, { status, note, trackUrl: await shop.trackUrlFor(order, tenant), attachment: attach });
 }
 
 // POST /orders/:id/status — { status, note, notify_customer, tracking_number, tracking_url }
