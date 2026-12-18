@@ -10,7 +10,7 @@ const dns = require('node:dns');
 const db = require('../db/connection');
 const { logAudit } = require('./audit');
 const { getCustomDomainConfig, provisioningConfigProblems } = require('./customDomainConfig');
-const { normalizeHostname } = require('./customDomainHostname');
+const { normalizeHostname, previewHostname } = require('./customDomainHostname');
 const { getDomainProvider } = require('./customDomainProvider');
 const billing = require('./customDomainBilling');
 
@@ -131,8 +131,8 @@ async function recordDomainEvent(client, domain, { source, eventType, fromStatus
 // ── Eligibility ──────────────────────────────────────────────────────────────
 
 /** Validate a hostname for this business before payment or connection. Never charges or claims. */
-async function checkHostname(tenant, input) {
-    const parsed = normalizeHostname(input);
+async function checkHostname(tenant, input, prefix) {
+    const parsed = previewHostname(input, prefix);
     const { rows } = await db.query(
         `SELECT tenant_id, status, quarantine_until FROM tenant_domains
          WHERE hostname=$1 AND (status <> 'released' OR quarantine_until > NOW()) ORDER BY created_at DESC LIMIT 1`, [parsed.hostname]);

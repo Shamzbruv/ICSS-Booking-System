@@ -8,7 +8,7 @@
  */
 
 const DEFAULTS = Object.freeze({
-    priceUsd: 25.34,          // What PayPal actually charges every month (USD).
+    priceUsd: 24.99,          // What PayPal actually charges every month (USD).
     priceJmd: 4000,           // Advertised local equivalent of the add-on.
     basePriceJmd: 5000,       // Advertised base plan, used for the "J$9,000 total" line.
     graceDays: 7,             // Proposed: access kept for 7 days after a failed renewal (owner approval pending).
@@ -92,6 +92,8 @@ function getCustomDomainConfig(env = process.env) {
 function checkoutConfigProblems(config = getCustomDomainConfig()) {
     const problems = [];
     if (!config.enabled) problems.push('Custom domains are switched off.');
+    if (config.planId === 'P-86Y53729XW5825611NMSFJHI') problems.push('The all-in plan cannot be charged as a separate add-on.');
+    problems.push(...provisioningConfigProblems(config));
     if (!config.planId) problems.push('PAYPAL_CUSTOM_DOMAIN_PLAN_ID is not set.');
     if (config.planId && config.basePlanId && config.planId === config.basePlanId) problems.push('The custom domain plan must not be the signup plan.');
     if (!(config.priceUsd > 0)) problems.push('PAYPAL_CUSTOM_DOMAIN_PRICE_USD must be a positive amount.');

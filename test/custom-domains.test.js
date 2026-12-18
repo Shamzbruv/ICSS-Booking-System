@@ -15,7 +15,7 @@ Object.assign(process.env, {
     CUSTOM_DOMAINS_ENABLED: 'true',
     PAYPAL_CUSTOM_DOMAIN_PLAN_ID: 'P-ADDON',
     PAYPAL_PLAN_ID: 'P-BASE',
-    PAYPAL_CUSTOM_DOMAIN_PRICE_USD: '25.34',
+    PAYPAL_CUSTOM_DOMAIN_PRICE_USD: '24.99',
     PAYPAL_CLIENT_ID: 'test-client',
     PAYPAL_SECRET: 'test-secret',
     PAYPAL_WEBHOOK_ID: 'WH-TEST',
@@ -72,7 +72,7 @@ async function makeTenant(extra = {}) {
 
 async function insertAddon(tenantId, fields = {}) {
     const row = {
-        status: 'active', plan_id: 'P-ADDON', currency: 'USD', amount: 25.34, provider: 'paypal',
+        status: 'active', plan_id: 'P-ADDON', currency: 'USD', amount: 24.99, provider: 'paypal',
         checkout_reference: crypto.randomBytes(12).toString('hex'), paid_through: new Date(Date.now() + 20 * DAY), ...fields,
     };
     const keys = Object.keys(row);
@@ -114,7 +114,7 @@ test('hostnames: subdomains accepted, everything risky rejected with a helpful c
 test('configuration: off by default, never reuses the signup plan', () => {
     const off = getCustomDomainConfig({});
     assert.equal(off.enabled, false);
-    assert.equal(off.priceUsd, 25.34);
+    assert.equal(off.priceUsd, 24.99);
     assert.equal(off.graceDays, 7);
     assert.equal(getCustomDomainConfig({ CUSTOM_DOMAIN_GRACE_DAYS: '' }).graceDays, 7);
     const same = getCustomDomainConfig({ CUSTOM_DOMAINS_ENABLED: 'true', PAYPAL_CUSTOM_DOMAIN_PLAN_ID: 'P-1', PAYPAL_PLAN_ID: 'P-1' });
@@ -142,10 +142,10 @@ test('entitlement: paid, grace, cancelled-until-paid-through, complimentary, bas
 
 test('PayPal state: only the exact USD amount counts as a payment', () => {
     const config = getCustomDomainConfig();
-    const addon = { status: 'pending_payment', amount: 25.34, currency: 'USD', paid_through: null, grace_until: null };
+    const addon = { status: 'pending_payment', amount: 24.99, currency: 'USD', paid_through: null, grace_until: null };
     const sub = { status: 'ACTIVE', billing_info: { next_billing_time: new Date(Date.now() + 30 * DAY).toISOString() } };
 
-    const paid = billing.deriveAddonState(addon, sub, [txn('T1', '25.34')], config);
+    const paid = billing.deriveAddonState(addon, sub, [txn('T1', '24.99')], config);
     assert.equal(paid.status, 'active');
     assert.ok(paid.paidThrough > new Date(Date.now() + 29 * DAY));
     assert.equal(paid.review, null);
@@ -154,7 +154,7 @@ test('PayPal state: only the exact USD amount counts as a payment', () => {
     assert.equal(wrong.status, 'pending_payment', 'a wrong amount never activates');
     assert.match(wrong.review, /unexpected amount/);
 
-    const jmd = billing.deriveAddonState(addon, sub, [txn('T3', '25.34', { amount_with_breakdown: { gross_amount: { value: '25.34', currency_code: 'JMD' } } })], config);
+    const jmd = billing.deriveAddonState(addon, sub, [txn('T3', '24.99', { amount_with_breakdown: { gross_amount: { value: '24.99', currency_code: 'JMD' } } })], config);
     assert.equal(jmd.status, 'pending_payment');
 
     const approved = billing.deriveAddonState({ ...addon, status: 'pending_approval' }, { status: 'APPROVED' }, [], config);
@@ -166,31 +166,31 @@ test('PayPal state: only the exact USD amount counts as a payment', () => {
 
 test('PayPal state: failed renewal gives a grace period, cancel keeps paid time, refund ends it', () => {
     const config = getCustomDomainConfig();
-    const active = { status: 'active', amount: 25.34, currency: 'USD', paid_through: new Date(Date.now() + 2 * DAY), grace_until: null };
+    const active = { status: 'active', amount: 24.99, currency: 'USD', paid_through: new Date(Date.now() + 2 * DAY), grace_until: null };
 
-    const failed = billing.deriveAddonState(active, { status: 'ACTIVE', billing_info: { failed_payments_count: 1 } }, [txn('T1', '25.34')], config);
+    const failed = billing.deriveAddonState(active, { status: 'ACTIVE', billing_info: { failed_payments_count: 1 } }, [txn('T1', '24.99')], config);
     assert.equal(failed.status, 'past_due');
     const graceDays = (failed.graceUntil - Date.now()) / DAY;
     assert.ok(graceDays > 6.9 && graceDays <= 7, `grace ${graceDays}`);
 
     // Grace does not restart on every re-check.
-    const again = billing.deriveAddonState({ ...active, status: 'past_due', grace_until: failed.graceUntil }, { status: 'SUSPENDED' }, [txn('T1', '25.34')], config);
+    const again = billing.deriveAddonState({ ...active, status: 'past_due', grace_until: failed.graceUntil }, { status: 'SUSPENDED' }, [txn('T1', '24.99')], config);
     assert.equal(again.status, 'past_due');
     assert.equal(again.graceUntil.getTime(), failed.graceUntil.getTime());
 
-    const cancelled = billing.deriveAddonState(active, { status: 'CANCELLED' }, [txn('T1', '25.34')], config);
+    const cancelled = billing.deriveAddonState(active, { status: 'CANCELLED' }, [txn('T1', '24.99')], config);
     assert.equal(cancelled.status, 'cancelled');
     assert.ok(cancelled.paidThrough >= active.paid_through, 'cancelling keeps the paid-through date');
 
     const cancelledUnpaid = billing.deriveAddonState({ ...active, status: 'pending_payment', paid_through: null }, { status: 'CANCELLED' }, [], config);
     assert.equal(cancelledUnpaid.status, 'abandoned');
 
-    const refunded = billing.deriveAddonState(active, { status: 'ACTIVE' }, [txn('T1', '25.34', { status: 'REFUNDED', time: new Date().toISOString() }), txn('T0', '25.34')], config);
+    const refunded = billing.deriveAddonState(active, { status: 'ACTIVE' }, [txn('T1', '24.99', { status: 'REFUNDED', time: new Date().toISOString() }), txn('T0', '24.99')], config);
     assert.equal(refunded.status, 'refunded');
     assert.ok(refunded.paidThrough <= new Date());
     assert.match(refunded.review, /refunded/);
 
-    const revived = billing.deriveAddonState({ ...active, status: 'cancelled' }, { status: 'ACTIVE' }, [txn('T1', '25.34')], config);
+    const revived = billing.deriveAddonState({ ...active, status: 'cancelled' }, { status: 'ACTIVE' }, [txn('T1', '24.99')], config);
     assert.equal(revived.status, 'active');
     assert.match(revived.review, /back to active/);
 });
@@ -260,7 +260,7 @@ test('checkout: validates the live plan, creates one open add-on, reuses it', as
     const tenant = await makeTenant();
     const created = [];
     t.mock.method(paypal, 'getPlan', async () => ({
-        status: 'ACTIVE', billing_cycles: [{ tenure_type: 'REGULAR', frequency: { interval_unit: 'MONTH', interval_count: 1 }, pricing_scheme: { fixed_price: { value: '25.34', currency_code: 'USD' } } }],
+        status: 'ACTIVE', billing_cycles: [{ tenure_type: 'REGULAR', frequency: { interval_unit: 'MONTH', interval_count: 1 }, pricing_scheme: { fixed_price: { value: '24.99', currency_code: 'USD' } } }],
         payment_preferences: { setup_fee: { value: '0', currency_code: 'USD' } },
     }));
     t.mock.method(paypal, 'createSubscription', async args => {
@@ -288,7 +288,7 @@ test('checkout refuses a PayPal plan that does not match the advertised price', 
     billing._resetPlanCache();
     const tenant = await makeTenant();
     t.mock.method(paypal, 'getPlan', async () => ({
-        status: 'ACTIVE', billing_cycles: [{ tenure_type: 'TRIAL' }, { tenure_type: 'REGULAR', frequency: { interval_unit: 'MONTH', interval_count: 1 }, pricing_scheme: { fixed_price: { value: '25.34', currency_code: 'USD' } } }],
+        status: 'ACTIVE', billing_cycles: [{ tenure_type: 'TRIAL' }, { tenure_type: 'REGULAR', frequency: { interval_unit: 'MONTH', interval_count: 1 }, pricing_scheme: { fixed_price: { value: '24.99', currency_code: 'USD' } } }],
     }));
     const create = t.mock.method(paypal, 'createSubscription', async () => { throw new Error('must not be called'); });
     await assert.rejects(billing.startCheckout({ tenant, user: null }), /trial/);
@@ -296,7 +296,7 @@ test('checkout refuses a PayPal plan that does not match the advertised price', 
     t.mock.method(paypal, 'getPlan', async () => ({
         status: 'ACTIVE', billing_cycles: [{ tenure_type: 'REGULAR', frequency: { interval_unit: 'MONTH', interval_count: 1 }, pricing_scheme: { fixed_price: { value: '31.67', currency_code: 'USD' } } }],
     }));
-    await assert.rejects(billing.startCheckout({ tenant, user: null }), /expected 25\.34/);
+    await assert.rejects(billing.startCheckout({ tenant, user: null }), /expected 24\.99/);
     assert.equal(create.mock.callCount(), 0);
     billing._resetPlanCache();
 });
@@ -306,7 +306,7 @@ test('webhooks: reconcile from PayPal, ignore duplicates, never reach signup', a
     const tenant = await makeTenant();
     const addon = await insertAddon(tenant.id, { status: 'pending_payment', external_subscription_id: 'I-WH-1', paid_through: null });
     t.mock.method(paypal, 'getSubscription', async () => subscription(addon));
-    t.mock.method(paypal, 'listSubscriptionTransactions', async () => [txn('SALE-1', '25.34')]);
+    t.mock.method(paypal, 'listSubscriptionTransactions', async () => [txn('SALE-1', '24.99')]);
 
     const event = { id: 'WH-EVT-1', event_type: 'PAYMENT.SALE.COMPLETED', resource: { id: 'SALE-1', billing_agreement_id: 'I-WH-1' } };
     assert.equal(await billing.handleAddonWebhook(event), true);
@@ -338,7 +338,7 @@ test('reconcile flags a subscription on the wrong plan instead of activating it'
     const tenant = await makeTenant();
     const addon = await insertAddon(tenant.id, { status: 'pending_payment', external_subscription_id: 'I-WRONG', paid_through: null });
     t.mock.method(paypal, 'getSubscription', async () => subscription(addon, { plan_id: 'P-BASE' }));
-    const list = t.mock.method(paypal, 'listSubscriptionTransactions', async () => [txn('X', '25.34')]);
+    const list = t.mock.method(paypal, 'listSubscriptionTransactions', async () => [txn('X', '24.99')]);
     const result = await billing.reconcileAddon(addon.id);
     assert.match(result.problem, /different plan/);
     const row = (await db.query('SELECT * FROM tenant_addons WHERE id=$1', [addon.id])).rows[0];
@@ -568,4 +568,38 @@ test('PayPal live mode is read from PAYPAL_ENV or Railway\'s PAYPAL_ENVIRONMENT'
     assert.equal(paypal.apiBase({ PAYPAL_ENVIRONMENT: 'sandbox' }), 'https://api-m.sandbox.paypal.com');
     assert.equal(paypal.apiBase({}), 'https://api-m.sandbox.paypal.com', 'unset stays on sandbox');
     assert.equal(paypal.apiBase({ PAYPAL_ENV: 'sandbox', PAYPAL_ENVIRONMENT: 'live' }), 'https://api-m.sandbox.paypal.com', 'PAYPAL_ENV wins when both are set');
+});
+
+test('preview expands only root domains with an explicit approved choice', () => {
+    const { previewHostname } = require('../server/services/customDomainHostname');
+    assert.equal(previewHostname(' Example.com ', 'www').hostname, 'www.example.com');
+    assert.equal(previewHostname('mysalon.com.jm', 'book').hostname, 'book.mysalon.com.jm');
+    assert.equal(previewHostname('shop.example.com', 'www').hostname, 'shop.example.com');
+    for (const prefix of [undefined, 'bad', 'www.other']) {
+        assert.throws(() => previewHostname('example.com', prefix), { code: 'apex' });
+    }
+    assert.throws(() => previewHostname('icssbookings.com', 'book'), { code: 'platform' });
+    assert.throws(() => normalizeHostname('example.com'), { code: 'apex' });
+});
+
+test('checkout refuses the all-in plan and incomplete domain infrastructure', () => {
+    const config = getCustomDomainConfig();
+    assert.ok(checkoutConfigProblems({ ...config, planId: 'P-86Y53729XW5825611NMSFJHI' }).some(p => p.includes('all-in')));
+    assert.ok(checkoutConfigProblems({ ...config, cnameTarget: '' }).some(p => p.includes('CNAME_TARGET')));
+    assert.ok(checkoutConfigProblems({ ...config, provider: 'cloudflare', cloudflare: {} }).some(p => p.includes('API_TOKEN')));
+});
+
+test('the live add-on matches the monthly PayPal plan and rejects the former estimate', async t => {
+    const config = getCustomDomainConfig({ ...process.env, PAYPAL_CUSTOM_DOMAIN_PLAN_ID: 'P-43P65598VN680510HNMSFS4A', PAYPAL_CUSTOM_DOMAIN_PRICE_USD: '' });
+    assert.equal(config.priceUsd, 24.99);
+    assert.equal(config.priceJmd + config.basePriceJmd, 9000);
+    t.mock.method(paypal, 'getPlan', async () => ({
+        status: 'ACTIVE', billing_cycles: [{ tenure_type: 'REGULAR', total_cycles: 0,
+            frequency: { interval_unit: 'MONTH', interval_count: 1 },
+            pricing_scheme: { fixed_price: { value: '24.99', currency_code: 'USD' } } }],
+        payment_preferences: { setup_fee: { value: '0.00' } }
+    }));
+    await billing.assertPlanMatchesConfig(config, { fresh: true });
+    await assert.rejects(billing.assertPlanMatchesConfig({ ...config, priceUsd: 25.34 }, { fresh: true }), /expected 25\.34/);
+    billing._resetPlanCache();
 });

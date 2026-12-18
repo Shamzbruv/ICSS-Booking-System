@@ -71,7 +71,7 @@ router.get('/', ...viewer, async (req, res) => {
 
 // POST /api/v1/custom-domain/check — validate an address before paying or connecting
 router.post('/check', enabledOnly, ...owner, async (req, res) => {
-    try { res.json({ ok: true, ...(await domains.checkHostname(req.tenant, req.body?.hostname)) }); }
+    try { res.json({ ok: true, ...(await domains.checkHostname(req.tenant, req.body?.hostname, req.body?.prefix)) }); }
     catch (err) { send(res, err, 'Could not check that address.'); }
 });
 

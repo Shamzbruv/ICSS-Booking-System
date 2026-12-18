@@ -8,7 +8,7 @@ Do not set `CUSTOM_DOMAINS_ENABLED=true` in production until the acceptance chec
 A business on an active ICSS plan can pay a separate monthly PayPal add-on and show its ICSS website on one
 subdomain it already owns (for example `www.theirbusiness.com` or `book.theirbusiness.com`).
 
-- Root domains (`theirbusiness.com`) are refused with a message suggesting `www.` or `book.`.
+- Entering `theirbusiness.com` in the setup form previews the selected `www.` or `book.` address. Only the reviewed subdomain is connected.
 - The business keeps owning the domain. ICSS never buys, transfers or renews domains and never touches nameservers or email (MX/SPF/DKIM/DMARC) records.
 - The `icssbookings.com/<slug>` link keeps working. Once a custom domain is live, canonical URLs, the sitemap, review links and shop tracking links use the custom domain.
 - Dashboard, login, platform console and signup never run on a custom domain: `/admin` and `/platform` redirect to the ICSS domain.
@@ -97,7 +97,7 @@ a released hostname is held for 30 days before another account can claim it.
 |---|---|
 | `CUSTOM_DOMAINS_ENABLED` | `false` until launch approval |
 | `PAYPAL_CUSTOM_DOMAIN_PLAN_ID` | `P-43P65598VN680510HNMSFS4A` (the add-on plan the owner created; never the signup plan or the US$56.66 all-in plan `P-86Y53729XW5825611NMSFJHI`) |
-| `PAYPAL_CUSTOM_DOMAIN_PRICE_USD` | the add-on plan's exact price, e.g. `24.99` so it plus the US$31.67 main plan equals the US$56.66 all-in price (code default `25.34`). Checkout refuses to start if this differs from the live plan. |
+| `PAYPAL_CUSTOM_DOMAIN_PRICE_USD` | `24.99` for the separate monthly add-on. Confirm this against PayPal before activation. Together with the default US$31.67 base this is US$56.66. Never substitute the all-in plan. |
 | `CUSTOM_DOMAIN_PRICE_JMD` / `BASE_PLAN_PRICE_JMD` | display only (`4000` / `5000`) |
 | `CUSTOM_DOMAIN_GRACE_DAYS` | `7` (pending approval) |
 | `CUSTOM_DOMAIN_AUTO_CANCEL_ON_BASE_END` | `true` (pending approval) |
