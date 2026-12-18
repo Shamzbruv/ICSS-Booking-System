@@ -8,7 +8,7 @@
  */
 
 const DEFAULTS = Object.freeze({
-    priceUsd: 25.34,          // What PayPal actually charges every month (USD).
+    priceUsd: 24.99,          // What PayPal actually charges every month (USD).
     priceJmd: 4000,           // Advertised local equivalent of the add-on.
     basePriceJmd: 5000,       // Advertised base plan, used for the "J$9,000 total" line.
     graceDays: 7,             // Proposed: access kept for 7 days after a failed renewal (owner approval pending).

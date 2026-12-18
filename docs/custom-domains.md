@@ -97,7 +97,7 @@ a released hostname is held for 30 days before another account can claim it.
 |---|---|
 | `CUSTOM_DOMAINS_ENABLED` | `false` until launch approval |
 | `PAYPAL_CUSTOM_DOMAIN_PLAN_ID` | `P-43P65598VN680510HNMSFS4A` (the add-on plan the owner created; never the signup plan or the US$56.66 all-in plan `P-86Y53729XW5825611NMSFJHI`) |
-| `PAYPAL_CUSTOM_DOMAIN_PRICE_USD` | `25.34` for the separate monthly add-on. Confirm this against PayPal before activation. Together with the default US$31.67 base this is US$57.01. Never substitute the all-in plan. |
+| `PAYPAL_CUSTOM_DOMAIN_PRICE_USD` | `24.99` for the separate monthly add-on. Confirm this against PayPal before activation. Together with the default US$31.67 base this is US$56.66. Never substitute the all-in plan. |
 | `CUSTOM_DOMAIN_PRICE_JMD` / `BASE_PLAN_PRICE_JMD` | display only (`4000` / `5000`) |
 | `CUSTOM_DOMAIN_GRACE_DAYS` | `7` (pending approval) |
 | `CUSTOM_DOMAIN_AUTO_CANCEL_ON_BASE_END` | `true` (pending approval) |
