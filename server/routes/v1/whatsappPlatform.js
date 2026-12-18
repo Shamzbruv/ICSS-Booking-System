@@ -4,7 +4,7 @@ const wa=require('../../services/whatsapp');
 const {callbackUrl}=require('../../services/whatsappConnection');
 const {validateWhatsAppPreferences,saveWhatsAppPreferences}=require('../../services/whatsappPreferences');
 router.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
-router.get('/',async(req,res)=>{const c=await wa.config();res.json({enabled:c.enabled,sid:c.sid,from:c.from,tokenConfigured:!!c.token,templates:c.templates,callbackUrl:callbackUrl(c),webhookConfigured:!!c.webhook_configured_at});});
+router.get('/',async(req,res)=>{const c=await wa.config();res.json({enabled:c.enabled,sid:c.sid,from:c.from,tokenConfigured:!!c.token,templates:c.templates,callbackUrl:callbackUrl(c),webhookConfigured:!!c.webhook_configured_at,templateRefresh:c.template_refresh?.entries});});
 router.put('/',async(req,res)=>{if(req.user.role!=='platform_owner')return res.status(403).json({error:'Only the platform owner can change Twilio credentials.'});try{await wa.saveConfig(req.body);res.json({saved:true});}catch(e){res.status(400).json({error:e.message});}});
 router.put('/enabled', async (req, res) => {
     if (req.user.role !== 'platform_owner') {

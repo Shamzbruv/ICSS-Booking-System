@@ -4,6 +4,7 @@ const { encrypt, decrypt } = require('./encryption');
 const crypto = require('crypto');
 const {callbackUrl,findSender,configureSender,twilioErrorCode,isTwilioAuthError,connectionError}=require('./whatsappConnection');
 const {normalizeWhatsappNumber}=require('./whatsappPhone');
+const {runTemplateRefresh,formatRefreshedVariables,VERSION:REFRESH_VERSION}=require('./whatsappTemplateRefresh');
 const TEMPLATES = {
  confirmation:'HXcdfce55e0a94b839b263ae3dfeac5c36', client_reminder:'HXfe8bf80c890570aafde1947d800aeade', provider_reminder:'HXc4f072938b0dc6f2aeb8991c18203959', provider_new:'HX25fe5c6633d8b610109f9ed704499fd8', request:'HX770edfc0063f1fe355726d335de6bae3', client_rescheduled:'HX5b8b3313bd2a90c15ace53d3f663490c', provider_rescheduled:'HX62e95b086a56e4a6b2284be45c081bc6', client_cancelled:'HX1e132f7e824cc3c71c75c4db87543f0b', provider_cancelled:'HXfd8946274c7fa800a74ea48b531e4231'
 };
@@ -48,6 +49,7 @@ async function saveConfig(input) {
             next.sender_sid = current.sender_sid;
             next.webhook_configured_at = current.webhook_configured_at;
         }
+        if (next.sid === current.sid && next.from === current.from) next.template_refresh = current.template_refresh;
         await activeAccount(next);
         await checkTemplateApprovals(next, current);
         if (next.enabled && (!sameConnection || !next.webhook_configured_at)) {
@@ -136,11 +138,14 @@ async function checkTemplateApprovals(next, current) {
     }));
 }
 async function sendTemplate(c, recipient, template, vars) {
+    const sid = c.templates[template];
+    const currentRefresh = c.template_refresh?.version === REFRESH_VERSION && c.template_refresh.entries?.[template];
+    const formatted = currentRefresh?.status === 'active' && currentRefresh.sid === sid;
     const body = new URLSearchParams({
         To: 'whatsapp:' + recipient,
         From: 'whatsapp:' + c.from,
-        ContentSid: c.templates[template],
-        ContentVariables: JSON.stringify(vars),
+        ContentSid: sid,
+        ContentVariables: JSON.stringify(formatted ? formatRefreshedVariables(template, vars) : vars),
         StatusCallback: callbackUrl(c)
     });
     const response = await api(c, '/Messages.json', 'post', body.toString());
@@ -206,7 +211,30 @@ async function tick(){
  }catch(err){if(err.response?.status===429 && d.attempts<3){await query("UPDATE whatsapp_deliveries SET status='pending',next_attempt_at=NOW()+INTERVAL '2 minutes',error='Rate limited; safe retry scheduled',updated_at=NOW() WHERE id=$1",[d.id]);continue;}const failure=deliveryFailure(err);await query(`UPDATE whatsapp_deliveries SET status=$2,error=$3,updated_at=NOW() WHERE id=$1`,[d.id,failure.status,failure.message]);if(isTwilioAuthError(err))break;}
  }
 }
-function startWorker(){let busy=false;const run=async()=>{if(busy)return;busy=true;try{await tick();}catch(e){console.error('[WhatsApp worker]',e.message);}finally{busy=false;}};setInterval(run,60000).unref();run();}
+function startWorker(){
+ let busy=false;
+ const run=async()=>{if(busy)return;busy=true;try{await tick();}catch(e){console.error('[WhatsApp worker]',e.message);}finally{busy=false;}};
+ setInterval(run,60000).unref();run();
+ if (process.env.NODE_ENV === 'production') {
+  let refreshing = false;
+  let lastError;
+  const refresh = async () => {
+   if (refreshing) return;
+   refreshing = true;
+   try {
+    const statuses = await transaction(db => runTemplateRefresh(db, readConfig));
+    if (statuses) console.info('[WhatsApp template refresh]', JSON.stringify(statuses));
+    lastError = null;
+   } catch (error) {
+    const reason = connectionError(error);
+    if (reason !== lastError) console.warn('[WhatsApp template refresh]', reason);
+    lastError = reason;
+   } finally { refreshing = false; }
+  };
+  setInterval(refresh, 120000).unref();
+  refresh();
+ }
+}
 async function webhook(req,res){
  const c=await config();if(!c.token)return res.sendStatus(503);
  const url=callbackUrl(c);
