@@ -1,38 +1,56 @@
 {
   "confirmation": {
-    "body": "✅ *You're booked!* Hi {{1}}, your appointment with {{2}} is confirmed. ✨ *Service:* {{3}}. 📅 *Date:* {{4}}. 🕒 *Time:* {{5}}. 🔖 *Booking ref:* {{6}}. See you soon!",
-    "samples": ["Jordan", "Harbour Studio", "Consultation", "2027-02-16", "10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Customer confirmation",
+    "body": "✅ *Booking confirmed*\n\nHi {{1}}, you're all set with {{2}}. Here are your appointment details.\n\n✨ Service · {{3}}\n📅 Date · {{4}}\n🕒 Time · {{5}}\n\n🔖 Booking reference · {{6}}\nSee you soon!",
+    "scheduleFields": [4, 5],
+    "samples": ["Jordan", "Harbour Studio", "Consultation", "Tue, 16 Feb 2027", "10:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "request": {
-    "body": "📩 *Booking request received* Hi {{1}}, {{2}} has received your request. ✨ *Service:* {{3}}. 📅 *Requested date:* {{4}}. 🕒 *Requested time:* {{5}}. 🔖 *Booking ref:* {{6}}. We'll let you know once the business confirms.",
-    "samples": ["Jordan", "Harbour Studio", "Consultation", "2027-02-16", "10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Customer request received",
+    "body": "📩 *Booking request received*\n\nHi {{1}}, {{2}} has your request and will let you know when the appointment is confirmed.\n\n✨ Service · {{3}}\n📅 Requested date · {{4}}\n🕒 Requested time · {{5}}\n\n🔖 Booking reference · {{6}}\nKeep this reference handy if you contact the business.",
+    "scheduleFields": [4, 5],
+    "samples": ["Jordan", "Harbour Studio", "Consultation", "Tue, 16 Feb 2027", "10:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "client_reminder": {
-    "body": "🔔 *Appointment reminder* Hi {{1}}, your appointment with {{2}} is coming up. ✨ *Service:* {{3}}. 📅 *Date:* {{4}}. 🕒 *Time:* {{5}}. 🔖 *Booking ref:* {{6}}. If your plans change, please contact the business directly.",
-    "samples": ["Jordan", "Harbour Studio", "Consultation", "2027-02-16", "10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Customer reminder",
+    "body": "🔔 *Appointment reminder*\n\nHi {{1}}, here is a reminder about your upcoming appointment with {{2}}.\n\n✨ Service · {{3}}\n📅 Date · {{4}}\n🕒 Time · {{5}}\n\n🔖 Booking reference · {{6}}\nPlans changed? Please contact the business directly.",
+    "scheduleFields": [4, 5],
+    "samples": ["Jordan", "Harbour Studio", "Consultation", "Tue, 16 Feb 2027", "10:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "client_rescheduled": {
-    "body": "🔄 *Your appointment has moved* Hi {{1}}, your booking with {{2}} has a new time. ✨ *Service:* {{3}}. 🗓️ *Previously:* {{4}}. 📌 *New appointment:* {{5}}. 🔖 *Booking ref:* {{6}}. Please use the new time when planning your visit.",
-    "samples": ["Jordan", "Harbour Studio", "Consultation", "2027-02-16 at 10:00 (Jamaica time)", "2027-02-17 at 11:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Customer reschedule",
+    "body": "🔄 *Appointment rescheduled*\n\nHi {{1}}, your appointment with {{2}} has been moved. Please use the updated time below.\n\n✨ Service · {{3}}\n🗓️ Previous appointment · {{4}}\n📌 New appointment · {{5}}\n\n🔖 Booking reference · {{6}}\nIf the new time is an issue, please contact the business.",
+    "scheduleFields": [4, 5],
+    "samples": ["Jordan", "Harbour Studio", "Consultation", "Tue, 16 Feb 2027 at 10:00 AM (Jamaica time)", "Wed, 17 Feb 2027 at 11:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "client_cancelled": {
-    "body": "❌ *Appointment cancelled* Hi {{1}}, your appointment with {{2}} has been cancelled. ✨ *Service:* {{3}}. 🗓️ *Originally scheduled for:* {{4}}. 🔖 *Booking ref:* {{5}}. If you need help, please contact the business directly.",
-    "samples": ["Jordan", "Harbour Studio", "Consultation", "2027-02-16 at 10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Customer cancellation",
+    "body": "❌ *Appointment cancelled*\n\nHi {{1}}, your appointment with {{2}} has been cancelled. Here are the details for your records.\n\n✨ Service · {{3}}\n📅 Original appointment · {{4}}\n\n🔖 Booking reference · {{5}}\nPlease contact the business if you have questions.",
+    "scheduleFields": [4],
+    "samples": ["Jordan", "Harbour Studio", "Consultation", "Tue, 16 Feb 2027 at 10:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "provider_new": {
-    "body": "📥 *New booking activity* Hi {{1}}, a booking was created for {{2}}. 👤 *Client:* {{3}}. ✨ *Service:* {{4}}. 📅 *Date:* {{5}}. 🕒 *Time:* {{6}}. 🔖 *Booking ref:* {{7}}. Open ICSS Bookings to check the booking status.",
-    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "2027-02-16", "10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Provider new booking",
+    "body": "📥 *New booking*\n\nHi {{1}}, there is a new booking for {{2}}. Check the booking status in ICSS Bookings.\n\n👤 Client · {{3}}\n✨ Service · {{4}}\n📅 Date · {{5}}\n🕒 Time · {{6}}\n\n🔖 Booking reference · {{7}}\nUse this reference to look up the booking.",
+    "scheduleFields": [5, 6],
+    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "Tue, 16 Feb 2027", "10:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "provider_reminder": {
-    "body": "🔔 *Upcoming appointment* Hi {{1}}, there's an appointment coming up for {{2}}. 👤 *Client:* {{3}}. ✨ *Service:* {{4}}. 📅 *Date:* {{5}}. 🕒 *Time:* {{6}}. 🔖 *Booking ref:* {{7}}. Check your schedule in ICSS Bookings for details.",
-    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "2027-02-16", "10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Provider reminder",
+    "body": "🔔 *Upcoming appointment*\n\nHi {{1}}, there is an appointment coming up for {{2}}. Here is what is on your schedule.\n\n👤 Client · {{3}}\n✨ Service · {{4}}\n📅 Date · {{5}}\n🕒 Time · {{6}}\n\n🔖 Booking reference · {{7}}\nOpen ICSS Bookings for the full appointment details.",
+    "scheduleFields": [5, 6],
+    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "Tue, 16 Feb 2027", "10:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "provider_rescheduled": {
-    "body": "🔄 *Schedule changed* Hi {{1}}, an appointment for {{2}} was moved. 👤 *Client:* {{3}}. ✨ *Service:* {{4}}. 🗓️ *Previous time:* {{5}}. 📌 *New time:* {{6}}. 🔖 *Booking ref:* {{7}}. Check the updated appointment in ICSS Bookings.",
-    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "2027-02-16 at 10:00 (Jamaica time)", "2027-02-17 at 11:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Provider reschedule",
+    "body": "🔄 *Schedule change*\n\nHi {{1}}, an appointment for {{2}} has been moved. Here are both times for your records.\n\n👤 Client · {{3}}\n✨ Service · {{4}}\n🗓️ Previous appointment · {{5}}\n📌 New appointment · {{6}}\n\n🔖 Booking reference · {{7}}\nOpen ICSS Bookings to see your updated schedule.",
+    "scheduleFields": [5, 6],
+    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "Tue, 16 Feb 2027 at 10:00 AM (Jamaica time)", "Wed, 17 Feb 2027 at 11:00 AM (Jamaica time)", "BK-7A30C192"]
   },
   "provider_cancelled": {
-    "body": "❌ *Schedule update: cancellation* Hi {{1}}, an appointment for {{2}} has been cancelled. 👤 *Client:* {{3}}. ✨ *Service:* {{4}}. 🗓️ *Original time:* {{5}}. 🔖 *Booking ref:* {{6}}. Check ICSS Bookings for the updated schedule.",
-    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "2027-02-16 at 10:00 (Jamaica time)", "BOOK-1042"]
+    "label": "Provider cancellation",
+    "body": "❌ *Cancellation notice*\n\nHi {{1}}, an appointment for {{2}} has been cancelled. Here is the booking that was removed from your schedule.\n\n👤 Client · {{3}}\n✨ Service · {{4}}\n📅 Original appointment · {{5}}\n\n🔖 Booking reference · {{6}}\nOpen ICSS Bookings for the updated schedule.",
+    "scheduleFields": [5],
+    "samples": ["Alex", "Harbour Studio", "Jordan", "Consultation", "Tue, 16 Feb 2027 at 10:00 AM (Jamaica time)", "BK-7A30C192"]
   }
 }

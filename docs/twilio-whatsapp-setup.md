@@ -8,9 +8,9 @@
 
 ## Publish the refreshed templates
 
-1. Open **Preview the refreshed WhatsApp templates** in ICSS Bookings. Each notification shows its replacement template name, body, and sample values in placeholder order.
-2. In Twilio Content Template Builder, create an English Text template for each replacement and submit it for WhatsApp approval in the **Utility** category. Use the distinct `_v2` names and supply the numbered samples.
-3. After WhatsApp approves a replacement, paste its `HX…` Content SID into the corresponding **Approved template IDs** field and choose **Save template IDs**. ICSS Bookings checks changed SIDs for approval before saving them.
+Open **WhatsApp template previews and approval status** in ICSS Bookings to see the booking messages and their approval status. The template refresh uses the saved Twilio connection to submit `icss_*_v3` Utility templates for the platform’s existing sender. Each template becomes active after WhatsApp approves it for Utility messaging. The associated warning appears beside any template that needs attention.
+
+To select a different approved template, enter its `HX…` Content SID in the corresponding **Approved template IDs** field and choose **Save template IDs**. ICSS Bookings checks changed SIDs for approval before saving them.
 
 ## Verify delivery
 

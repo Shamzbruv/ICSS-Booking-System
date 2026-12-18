@@ -17,6 +17,7 @@ test('all nine refreshed templates use the sender’s full placeholder mapping i
         const keys = Array.from(body.matchAll(/\{\{(\d+)\}\}/g), match => match[1]);
         assert.deepEqual(keys, Object.keys(wa.variables(type, b, t, p, previous)), type);
         assert.equal(samples.length, keys.length, type);
-        assert.doesNotMatch(body, /(^\{\{|\}\}$|[\n\t]|\}\}\s*\{\{)/, type);
+        assert.doesNotMatch(body, /(^\{\{|\}\}$|\t|\n{3}|\}\}\s*\{\{)/, type);
+        assert.match(body, /\n\n/, type);
     }
 });
