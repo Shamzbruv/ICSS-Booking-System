@@ -569,3 +569,22 @@ test('PayPal live mode is read from PAYPAL_ENV or Railway\'s PAYPAL_ENVIRONMENT'
     assert.equal(paypal.apiBase({}), 'https://api-m.sandbox.paypal.com', 'unset stays on sandbox');
     assert.equal(paypal.apiBase({ PAYPAL_ENV: 'sandbox', PAYPAL_ENVIRONMENT: 'live' }), 'https://api-m.sandbox.paypal.com', 'PAYPAL_ENV wins when both are set');
 });
+
+test('preview expands only root domains with an explicit approved choice', () => {
+    const { previewHostname } = require('../server/services/customDomainHostname');
+    assert.equal(previewHostname(' Example.com ', 'www').hostname, 'www.example.com');
+    assert.equal(previewHostname('mysalon.com.jm', 'book').hostname, 'book.mysalon.com.jm');
+    assert.equal(previewHostname('shop.example.com', 'www').hostname, 'shop.example.com');
+    for (const prefix of [undefined, 'bad', 'www.other']) {
+        assert.throws(() => previewHostname('example.com', prefix), { code: 'apex' });
+    }
+    assert.throws(() => previewHostname('icssbookings.com', 'book'), { code: 'platform' });
+    assert.throws(() => normalizeHostname('example.com'), { code: 'apex' });
+});
+
+test('checkout refuses the all-in plan and incomplete domain infrastructure', () => {
+    const config = getCustomDomainConfig();
+    assert.ok(checkoutConfigProblems({ ...config, planId: 'P-86Y53729XW5825611NMSFJHI' }).some(p => p.includes('all-in')));
+    assert.ok(checkoutConfigProblems({ ...config, cnameTarget: '' }).some(p => p.includes('CNAME_TARGET')));
+    assert.ok(checkoutConfigProblems({ ...config, provider: 'cloudflare', cloudflare: {} }).some(p => p.includes('API_TOKEN')));
+});

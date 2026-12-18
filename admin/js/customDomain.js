@@ -224,15 +224,16 @@
 
     async function checkAddress(event) {
         event.preventDefault();
-        let value = el('cdHostname').value.trim();
+        const value = el('cdHostname').value.trim();
+        const prefix = chosenPrefix();
         if (!value) { el('cdHostname').focus(); return; }
         const result = el('cdCheckResult');
         result.hidden = false;
         result.className = 'cd-result';
         result.textContent = 'Checking…';
         try {
-            const data = await call('/check', { method: 'POST', body: { hostname: value } });
-            if (!data) return;
+            const data = await call('/check', { method: 'POST', body: { hostname: value, prefix } });
+            if (!data || value !== el('cdHostname').value.trim() || prefix !== chosenPrefix()) return;
             state.checked = data;
             const tips = [];
             if (data.warning) tips.push(h('p', { class: 'cd-warn', text: data.warning }));
@@ -332,12 +333,20 @@
         if (typeof requireAuth === 'function' && !requireAuth()) return;
         if (typeof populateUserUI === 'function') populateUserUI();
         el('cdCheckForm').addEventListener('submit', checkAddress);
+        function resetPreview() {
+            state.checked = null;
+            el('cdAcceptTerms').checked = false;
+            el('cdCheckResult').hidden = true;
+            el('cdCheckResult').replaceChildren();
+        }
+        el('cdHostname').addEventListener('input', resetPreview);
         document.querySelectorAll('input[name="cdUse"]').forEach((input) => input.addEventListener('change', () => {
+            resetPreview();
             el('cdHostname').placeholder = input.value === 'book' ? 'book.yourbusiness.com' : 'www.yourbusiness.com';
         }));
         el('cdAcceptTerms').addEventListener('change', () => { el('cdPayBtn').disabled = !el('cdAcceptTerms').checked || !state.data?.available?.checkout; });
         el('cdPayBtn').addEventListener('click', startCheckout);
-        el('cdChangeAddressBtn').addEventListener('click', () => { state.checked = null; render(); el('cdHostname').focus(); });
+        el('cdChangeAddressBtn').addEventListener('click', () => { resetPreview(); render(); el('cdHostname').focus(); });
         el('cdRecheckPaymentBtn').addEventListener('click', async () => {
             const ref = new URLSearchParams(location.search).get('ref');
             if (ref) await confirmReturn(ref, null);

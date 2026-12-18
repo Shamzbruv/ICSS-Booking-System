@@ -57,4 +57,14 @@ function normalizeHostname(input, env = process.env) {
     };
 }
 
-module.exports = { normalizeHostname, HostnameError };
+// Only the preview step can expand a root domain. Connect and checkout
+// still require the exact address the business reviewed.
+function previewHostname(input, prefix) {
+    try { return normalizeHostname(input); }
+    catch (err) {
+        if (err.code !== 'apex' || !['www', 'book'].includes(prefix)) throw err;
+        return normalizeHostname(prefix + '.' + input.trim());
+    }
+}
+
+module.exports = { previewHostname, normalizeHostname, HostnameError };

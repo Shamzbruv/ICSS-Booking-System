@@ -101,6 +101,7 @@ async function assertPlanMatchesConfig(config = getCustomDomainConfig(), { fresh
         if (plan.status !== 'ACTIVE') problem = `The PayPal custom domain plan is ${plan.status || 'not active'}.`;
         else if (cycles.some(cycle => cycle.tenure_type === 'TRIAL')) problem = 'The PayPal custom domain plan has a trial period; the add-on must not include one.';
         else if (!regular || regular.frequency?.interval_unit !== 'MONTH' || Number(regular.frequency?.interval_count) !== 1) problem = 'The PayPal custom domain plan must bill once a month.';
+        else if (cycles.length !== 1 || Number(regular.total_cycles ?? 0) !== 0) problem = 'The add-on must renew every month until cancelled.';
         else if (price?.currency_code !== config.currency) problem = `The PayPal custom domain plan charges ${price?.currency_code || 'an unknown currency'}, expected ${config.currency}.`;
         else if (money(price.value) !== money(config.priceUsd)) problem = `The PayPal custom domain plan charges ${price.value}, expected ${money(config.priceUsd).toFixed(2)}.`;
         else if (Number(plan.payment_preferences?.setup_fee?.value || 0) > 0) problem = 'The PayPal custom domain plan has a setup fee; the add-on must not include one.';
@@ -154,7 +155,7 @@ async function startCheckout({ tenant, user, hostname = null }) {
     const problems = checkoutConfigProblems(config);
     if (problems.length) throw httpError(503, 'Custom domain checkout is not available right now.', { problems });
     if (!baseAccessActive(tenant)) throw httpError(402, 'Your ICSS Bookings subscription needs to be active before adding a custom domain.');
-    await assertPlanMatchesConfig(config);
+    await assertPlanMatchesConfig(config, { fresh: true });
 
     const plan = await db.transaction(async client => {
         await client.query('SELECT id FROM tenants WHERE id=$1 FOR UPDATE', [tenant.id]);
