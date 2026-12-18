@@ -198,8 +198,10 @@ test('website builder, playground and landing preview are wired up', () => {
     assert.match(read('frontend/src/App.jsx'), /\/demo\/:themeKey\/:page\?/);
     assert.match(read('public/playground.html'), /mode: 'demo'/);
     const home = read('public/index.html');
-    assert.match(home, /id="your-space"/);
-    assert.doesNotMatch(home, /onclick=/i);
+    const templates = read('public/guides/templates.html');
+    assert.match(home, /href="\/guides\/templates"/);
+    assert.match(templates, /id="your-space"/);
+    assert.doesNotMatch(home + templates, /onclick=/i);
     assert.match(read('public/js/marketing.js'), /initSpacePreview/);
 });
 

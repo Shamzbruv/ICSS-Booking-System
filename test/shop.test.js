@@ -159,12 +159,15 @@ test('shop is wired into the app, website, dashboard and landing page', () => {
     assert.match(read('public/icons/ui.svg'), /id="bag"/);
 
     const home = read('public/index.html');
-    assert.match(home, /id="online-shop"/);
-    assert.match(home, /id="spaceShop"/);
-    assert.match(home, /\/demo\/hairdresser\/shop\?shop=1/);
-    assert.match(home, /Knutsford Express/);
-    assert.doesNotMatch(home, /onclick=/i);
-    for (const image of home.matchAll(/src="(\/images\/shop\/[^"]+)"/g)) {
+    const shopGuide = read('public/guides/shop.html');
+    const templates = read('public/guides/templates.html');
+    assert.match(home, /href="\/guides\/shop"/);
+    assert.match(shopGuide, /id="online-shop"/);
+    assert.match(templates, /id="spaceShop"/);
+    assert.match(shopGuide, /\/demo\/hairdresser\/shop\?shop=1/);
+    assert.match(shopGuide, /Knutsford Express/);
+    for (const page of [home, shopGuide, templates]) assert.doesNotMatch(page, /onclick=/i);
+    for (const image of (home + shopGuide + templates).matchAll(/src="(\/images\/shop\/[^"]+)"/g)) {
         assert.ok(fs.existsSync(path.join(root, 'public', image[1])), `${image[1]} exists`);
     }
     assert.match(read('public/js/marketing.js'), /initShopShowcase/);
