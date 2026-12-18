@@ -8,7 +8,7 @@
  */
 
 const DEFAULTS = Object.freeze({
-    priceUsd: 25.34,          // What PayPal actually charges every month (USD).
+    priceUsd: 24.99,          // What PayPal actually charges every month (USD).
     priceJmd: 4000,           // Advertised local equivalent of the add-on.
     basePriceJmd: 5000,       // Advertised base plan, used for the "J$9,000 total" line.
     graceDays: 7,             // Proposed: access kept for 7 days after a failed renewal (owner approval pending).
@@ -60,6 +60,7 @@ function getCustomDomainConfig(env = process.env) {
         enabled: flag(env.CUSTOM_DOMAINS_ENABLED),
         planId: String(env.PAYPAL_CUSTOM_DOMAIN_PLAN_ID || '').trim(),
         basePlanId,
+        professionalPlanId: String(env.PAYPAL_PROFESSIONAL_PLAN_ID || "").trim(),
         priceUsd: positiveNumber(env.PAYPAL_CUSTOM_DOMAIN_PRICE_USD, DEFAULTS.priceUsd),
         currency: 'USD',
         priceJmd: positiveNumber(env.CUSTOM_DOMAIN_PRICE_JMD, DEFAULTS.priceJmd),
@@ -94,6 +95,7 @@ function checkoutConfigProblems(config = getCustomDomainConfig()) {
     if (!config.enabled) problems.push('Custom domains are switched off.');
     if (!config.planId) problems.push('PAYPAL_CUSTOM_DOMAIN_PLAN_ID is not set.');
     if (config.planId && config.basePlanId && config.planId === config.basePlanId) problems.push('The custom domain plan must not be the signup plan.');
+    if (config.planId && config.professionalPlanId && config.planId === config.professionalPlanId) problems.push("The upgrade plan must be different from the Professional subscription.");
     if (!(config.priceUsd > 0)) problems.push('PAYPAL_CUSTOM_DOMAIN_PRICE_USD must be a positive amount.');
     if (!process.env.PAYPAL_CLIENT_ID || !process.env.PAYPAL_SECRET) problems.push('PayPal API credentials are not configured.');
     if (!process.env.PAYPAL_WEBHOOK_ID) problems.push('PAYPAL_WEBHOOK_ID is not configured, so renewals could not be tracked.');

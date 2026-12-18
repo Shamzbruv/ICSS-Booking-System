@@ -863,7 +863,7 @@ async function sendSignupWelcomeEmail(email, firstName, tenantName, options = {}
         throw new Error('RESEND_API_KEY is required to deliver the signup welcome email.');
     }
 
-    const trialDays = Number(options.trialDays || 7);
+    const trialDays = Number(options.trialDays ?? 7);
     const monthlyPriceUsd = Number(options.monthlyPriceUsd || 31.67).toFixed(2);
 
     const sent = await resend.emails.send({
@@ -878,7 +878,7 @@ async function sendSignupWelcomeEmail(email, firstName, tenantName, options = {}
             <div style="padding:32px 36px;background:#fff;color:#333;">
                 <p>Hello ${firstName || 'there'},</p>
                 <p>Thanks for signing up for <strong>${tenantName}</strong> on ICSS Booking System.</p>
-                <p>Your <strong>${trialDays}-day free trial</strong> is being activated now. After the trial, your subscription continues at <strong>$${monthlyPriceUsd} USD/month</strong> unless you cancel.</p>
+                ${trialDays > 0 ? `<p>Your <strong>${trialDays}-day free trial</strong> is being activated now. After the trial, your subscription continues at <strong>${monthlyPriceUsd} USD/month</strong> unless you cancel.</p>` : `<p>Your subscription is being activated at <strong>${monthlyPriceUsd} USD/month</strong> unless you cancel.</p>`}
                 <p>We are now preparing your booking platform and will send you into your dashboard as soon as setup is complete.</p>
                 <p>If you have any questions, just reply to this email and our team will help.</p>
                 <p>Warm regards,<br><strong>The ICSS Team</strong></p>

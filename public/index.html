@@ -119,6 +119,7 @@
   <link rel="icon" type="image/png" href="./favicon.png">
   <link rel="apple-touch-icon" href="./favicon.png">
 <link rel="stylesheet" href="/css/plans.css">
+<link rel="stylesheet" href="/css/home.css">
 </head>
 
 <body>
@@ -137,7 +138,7 @@
   <div class="hero-copy"><span class="eyebrow ja-badge"><span class="ja-flag" aria-hidden="true"></span> ICSS Bookings</span>
   <h1>Online booking system <em>built in Jamaica.</em></h1>
   <p>Give clients a website where they can book and pay deposits. Manage appointments, orders and reminders from one dashboard.</p>
-  <div class="actions"><a class="button primary" href="#pricing">Compare plans ↓</a><a class="button secondary" href="/guides/templates">Try a live demo ↗</a></div>
+  <div class="actions"><a class="button primary" href="#pricing">Compare plans ↓</a><a class="button secondary" href="#live-preview">Try a live demo ↗</a></div>
   <p class="trial-note">7 days free on Standard, then US$31.67/month. Cancel anytime.</p>
   </div>
   <div class="product-preview" data-nosnippet aria-label="Illustrative booking dashboard. Sample appointments, not real customer records.">
@@ -157,6 +158,162 @@
   <div><strong>24/7</strong><span>bookings, even while you sleep</span></div>
   <div><strong>JMD</strong><span>prices, Jamaica time, local support</span></div>
 </div></div>
+<section class="shell section home-benefits" id="business-tools">
+  <div class="home-heading"><span class="eyebrow">YOUR BUSINESS, CONNECTED</span><h2>From the first appointment to the next visit.</h2><p>Give clients an easy way to book while you stay in control of your day, your payments and your business.</p></div>
+  <div class="home-benefit-grid">
+    <article class="home-benefit home-feature-large">
+      <div class="home-feature-copy"><h3>Let your calendar organise itself.</h3><p>Set your hours, services and breaks once. Clients choose an available slot, receive a confirmation and can reschedule within your rules.</p><a class="text-link" href="/guides/features#everything">Explore booking management →</a></div>
+      <div class="home-calendar" aria-label="Illustrative weekly booking calendar">
+        <div class="home-calendar-top"><strong>Weekly schedule</strong><span>Sample week</span></div>
+        <div class="home-cal-grid"><span></span><b>Mon</b><b>Tue</b><b>Wed</b><b>Thu</b><b>Fri</b>
+        <small>9 AM</small><i class="cal-purple">Consult</i><i></i><i class="cal-green">Confirmed</i><i></i><i class="cal-purple">Consult</i>
+        <small>10 AM</small><i></i><i class="cal-purple">Booking</i><i></i><i class="cal-purple">Booking</i><i></i>
+        <small>11 AM</small><i class="cal-green">Confirmed</i><i></i><i></i><i class="cal-green">Confirmed</i><i class="cal-grey">Break</i>
+        <small>12 PM</small><i class="cal-grey">Break</i><i class="cal-grey">Break</i><i class="cal-grey">Break</i><i class="cal-grey">Break</i><i></i></div>
+      </div>
+    </article>
+    <article class="home-benefit home-feature-payment">
+      <h3>Get paid before the appointment.</h3><p>Require a deposit or the full amount. Review bank transfer or Lynk receipts, accept supported online payments and send branded invoices.</p>
+      <div class="home-receipt" aria-label="Illustrative booking payment"><div><span>Appointment deposit</span><strong>J$2,500.00</strong></div><span class="home-status">✓ Payment confirmed</span><small>Invoice ready to send</small></div>
+      <a class="text-link" href="/guides/features#everything">See payment features →</a>
+    </article>
+    <article class="home-benefit home-feature-message"><h3>Keep clients in the loop.</h3><p>Send branded confirmations, reminders and follow-ups. Clients can opt into WhatsApp messages when your integration is connected.</p><div class="home-message"><span>Booking confirmation</span><strong>You're booked!</strong><p>Thursday at 2:00 PM<br>We look forward to seeing you.</p><small>Example email · Add to calendar</small></div></article>
+    <article class="home-benefit home-feature-growth"><h3>Give people a reason to return.</h3><p>Invite verified reviews, send newsletters and schedule return-visit reminders for services that bring customers back.</p><div class="home-repeat"><span>Return visit reminder</span><strong>Every 3 months</strong><small>Send 7 days before the next visit</small></div><a class="text-link" href="/guides/features#product-updates">Explore client retention →</a></article>
+  </div>
+</section>
+<section class="shell section space-section" id="live-preview" data-nosnippet>
+  <div class="section-heading"><span class="eyebrow">SEE YOUR SPACE</span><h2>See your business come to life.</h2><p>Pick your industry, type your business name and choose a colour. Switch on the online shop to see products, a cart and checkout in your style. Explore a working demo before you create an account.</p></div>
+  <div class="space-layout">
+    <form class="space-controls" id="spaceControls" aria-label="Preview your website">
+      <label class="space-field"><span>Business name</span><input type="text" id="spaceName" maxlength="40" placeholder="e.g. Your business name" autocomplete="organization"></label>
+      <label class="space-field"><span>Industry template</span>
+        <select id="spaceTemplate">
+          <option value="driving-lessons">Driving Lessons · Harbour Driving School</option>
+          <option value="expert-booking">Expert Consultant Website</option>
+          <option value="influencers">Influencers &amp; Content Creators</option>
+          <option value="pastor-ministry">Pastoral Care · Pastor Andrew Bennett</option>
+          <option value="universal" selected>Any business · Universal</option>
+          <option value="plumbing">Plumbers · Bluewater Plumbing</option>
+          <option value="electrical">Electricians · CurrentLine Electrical</option>
+          <option value="air-conditioning">AC Technicians · Cool Breeze AC</option>
+          <option value="carpentry">Carpenters · Cedarline Carpentry</option>
+          <option value="painting">Painters · FreshCoat Painting</option>
+          <option value="tiling">Tile Installers · LevelStone Tiling</option>
+          <option value="barber">Barber · Iron &amp; Blade</option>
+          <option value="hairdresser">Hair salon · Blush &amp; Braids</option>
+          <option value="nail-tech">Nail tech · Elegant Nails</option>
+          <option value="spa">Spa &amp; wellness · Botanica</option>
+          <option value="fitness">Fitness · Pulse Studio</option>
+          <option value="landscaping">Landscaping · GreenScape</option>
+          <option value="cleaning">Cleaning Services · FreshStart</option>
+          <option value="party-rentals">Party & Equipment Rentals</option>
+          <option value="car-rental">Car Rentals</option>
+          <option value="catering">Catering</option>
+          <option value="detailing">Car Wash & Detailing</option>
+          <option value="home-repairs">Home Repairs & Maintenance</option>
+          <option value="tutoring">Tutoring & Lessons</option>
+          <option value="musicians">Musicians & Live Entertainment</option>
+          <option value="photography">Photography · Lumina Lens</option>
+          <option value="events">Events · Gather &amp; Grace</option>
+          <option value="health">Health clinic · Serenity</option>
+          <option value="law">Legal · Meridian Law</option>
+          <option value="mechanic">Auto repair · Pro Auto Care</option>
+        </select>
+      </label>
+      <fieldset class="space-field"><legend>Brand colour</legend>
+        <div class="space-swatches" id="spaceSwatches">
+          <button type="button" class="is-active" data-color="" aria-label="Template colour"><span>Auto</span></button>
+          <button type="button" data-color="#6d28d9" style="--swatch:#6d28d9" aria-label="Purple"></button>
+          <button type="button" data-color="#0f9d58" style="--swatch:#0f9d58" aria-label="Green"></button>
+          <button type="button" data-color="#e8604c" style="--swatch:#e8604c" aria-label="Coral"></button>
+          <button type="button" data-color="#d4af37" style="--swatch:#d4af37" aria-label="Gold"></button>
+          <button type="button" data-color="#1f6feb" style="--swatch:#1f6feb" aria-label="Blue"></button>
+          <label class="space-custom" aria-label="Custom colour"><input type="color" id="spaceCustomColor" value="#c2185b"></label>
+        </div>
+      </fieldset>
+      <fieldset class="space-field"><legend>Page</legend>
+        <div class="space-tabs" id="spacePages">
+          <button type="button" class="is-active" data-page="">Home</button><button type="button" data-page="about">About</button><button type="button" data-page="gallery">Gallery</button><button type="button" data-page="book">Book</button><button type="button" data-page="shop" id="spaceShopTab" hidden>Shop</button>
+        </div>
+      </fieldset>
+      <label class="space-toggle"><input type="checkbox" id="spaceShop"><span class="space-toggle-ui" aria-hidden="true"></span><span><strong>Show an online shop</strong><small>Add sample products, a cart and checkout to this preview.</small></span></label>
+      <div class="space-actions">
+        <a class="button primary" id="spacePlayground" href="/playground?theme=universal">Customise everything ↗</a>
+        <a class="button secondary" href="/onboarding">Start free trial</a>
+      </div>
+      <p class="space-note">Customise everything opens the full Website Builder: layers, background video, gallery, fonts, music and a live preview. No sign-up needed.</p>
+    </form>
+    <div class="space-stage">
+      <div class="space-devices" id="spaceDevices" role="group" aria-label="Preview size">
+        <button type="button" class="is-active" data-device="desktop">Desktop</button><button type="button" data-device="tablet">Tablet</button><button type="button" data-device="phone">Phone</button>
+      </div>
+      <div class="space-frame-wrap" id="spaceFrameWrap" data-device="desktop">
+        <div class="space-browser-bar" aria-hidden="true"><span></span><span></span><span></span><em id="spaceUrl">icssbookings.com/your-business</em></div>
+        <div class="space-frame-scaler" id="spaceScaler"><iframe id="spaceFrame" title="Live website preview" loading="lazy" src="/demo/universal"></iframe></div>
+      </div>
+    </div>
+  </div>
+  <div class="home-section-action"><a class="text-link" href="/guides/templates">Explore all 28 templates →</a></div>
+</section>
+
+<section class="shell section home-industries" id="industry-previews"><div class="home-heading"><span class="eyebrow">MADE FOR SERVICE BUSINESSES</span><h2>Start with a website built for what you do.</h2><p>Every template includes booking functionality. Choose from 28 layouts for different professions and customise your website in the builder.</p></div><div class="product-template-grid">
+    <article class="product-template">
+      <img src="/images/starter-kits/influencers.webp" alt="" width="1200" height="800" loading="lazy" decoding="async">
+      <div>
+        <h4>Influencers &amp; creators</h4>
+        <p>Show your portfolio and take enquiries for brand partnerships, content creation, hosting and appearances.</p>
+        <a class="product-link" href="/demo/influencers">Explore the creator demo <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+    <article class="product-template">
+      <img src="/images/starter-kits/consultant-workspace.webp" alt="" width="1440" height="960" loading="lazy" decoding="async">
+      <div>
+        <h4>Consultants &amp; specialists</h4>
+        <p>Explain your expertise, list your services and let clients book consultations. Built for tech professionals, advisors and other specialists.</p>
+        <a class="product-link" href="/demo/expert-booking">Explore the consultant demo <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+  </div>
+<div class="home-industry-links"><a href="/demo/hairdresser"><strong>Hair &amp; beauty</strong><span>Salon services and deposits ↗</span></a><a href="/demo/driving-lessons"><strong>Driving schools</strong><span>Lessons and scheduling ↗</span></a><a href="/demo/mechanic"><strong>Auto services</strong><span>Appointments and service requests ↗</span></a><a href="/demo/health"><strong>Health &amp; wellness</strong><span>Client appointments ↗</span></a><a href="/demo/plumbing"><strong>Home &amp; trade services</strong><span>Site visits and enquiries ↗</span></a><a href="/demo/photography"><strong>Creative services</strong><span>Sessions and event bookings ↗</span></a></div><div class="home-section-action"><a class="button secondary" href="/guides/templates#showcase">Browse every industry →</a></div></section>
+<section class="shop-section"><div class="shell section home-shop" id="shop-preview">
+  <div class="home-heading"><span class="eyebrow">BOOKINGS + ONLINE SHOP</span><h2>Your website can sell products, too.</h2><p>Accept appointments and product orders from the same website. Switch on your shop whenever you're ready, then manage stock, payments and delivery in your dashboard.</p></div>
+  <div class="shop-gallery" data-shop-gallery>
+    <div class="shop-gallery-steps" role="tablist" aria-label="How the online shop works">
+      <button type="button" role="tab" aria-selected="true" class="is-active" data-shot="0"><span>1</span><div><strong>Your shop page</strong><small>Categories, search, sale badges and “only 1 left” — in your template’s colours and fonts.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="1"><span>2</span><div><strong>Products with photos &amp; options</strong><small>Up to 8 photos. Options like length, size or shade, each with its own price and stock.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="2"><span>3</span><div><strong>Checkout with Jamaican delivery</strong><small>Customers pick pickup, Knutsford Express, bearer, ZipMail and more — at the prices you set.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="3"><span>4</span><div><strong>They pay your way</strong><small>Online by Fygaro, EasyPay, FAC or PayPal; Lynk or bank transfer with a screenshot; or cash.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="4"><span>5</span><div><strong>You’re alerted to fulfil it</strong><small>A phone alert and an email the moment someone buys. Every order in one list.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="5"><span>6</span><div><strong>Pack, send, complete</strong><small>Approve the payment, add the waybill number and mark it complete. The customer is emailed each step.</small></div></button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-shot="6"><span>7</span><div><strong>The customer tracks it</strong><small>A live tracking page with progress, waybill, pickup address and hours.</small></div></button>
+    </div>
+    <figure class="shop-gallery-stage">
+      <div class="shop-gallery-frame" id="shopShotFrame" data-kind="desktop">
+        <div class="space-browser-bar" aria-hidden="true"><span></span><span></span><span></span><em id="shopShotUrl">icssbookings.com/blush-braids/shop</em></div>
+        <img id="shopShotImage" src="/images/shop/storefront.jpg" width="1280" height="800" alt="A salon’s shop page on ICSS Bookings with categories, search and products such as hair bundles and edge control, with sale and low-stock badges." loading="lazy" decoding="async">
+      </div>
+      <figcaption id="shopShotCaption">Your Shop page sits in your website menu next to Home, About and Gallery, with a cart button that follows customers from page to page.</figcaption>
+    </figure>
+  </div>
+  <div class="home-section-action"><a class="button primary" href="/demo/hairdresser/shop?shop=1">Try a working shop →</a><a class="button secondary" href="/guides/shop">Explore the complete shop guide</a></div>
+</div></section>
+<section class="ja-section" id="local-business"><div class="shell section ja-inner">
+  <div class="ja-copy">
+    <span class="eyebrow ja-eyebrow"><span class="ja-flag" aria-hidden="true"></span> MADE IN JAMAICA, FOR JAMAICA</span>
+    <h2>Booking software designed<br>for Jamaican businesses.</h2>
+    <p>Offer booking deposits, list services in JMD and share your booking link on WhatsApp. ICSS Bookings was designed and built in Jamaica by <a href="https://icreatesolutionsandservices.com">iCreate Solutions &amp; Services</a>.</p>
+    <a class="button primary" href="/guides/jamaica">Explore local features ↗</a>
+  </div>
+  <ul class="ja-points">
+    <li><span>🇯🇲</span><div><strong>Local payments</strong><p>Lynk, Fygaro, NCB-backed First Atlantic Commerce, EasyPay, bank transfer — plus PayPal for overseas clients.</p></div></li>
+    <li><span>💵</span><div><strong>JMD &amp; Jamaica time</strong><p>Prices in Jamaican dollars and schedules in Jamaica time, by default.</p></div></li>
+    <li><span>💬</span><div><strong>WhatsApp-friendly</strong><p>Share your booking link on WhatsApp and let customers contact you through your website.</p></div></li>
+    <li><span>🤝</span><div><strong>Real local support</strong><p>Talk to the team that built it, by WhatsApp at 876-585-7469.</p></div></li>
+  </ul>
+</div></section>
+
+
+<section class="shell section home-start" id="getting-started"><div class="home-heading"><h2>Go from signup to your first online booking.</h2><p>You can build and publish your own site without writing code.</p></div><div class="steps-grid"><article><span>01</span><h3>Create your account</h3><p>Start your seven-day Standard trial and tell us about your business.</p></article><article><span>02</span><h3>Make your website yours</h3><p>Choose a template, add services, set availability and connect your preferred payment method.</p></article><article><span>03</span><h3>Publish and share</h3><p>Send your booking link to customers on WhatsApp, social media or wherever they find you.</p></article></div><div class="home-section-action"><a class="button primary" href="/onboarding?plan=standard">Start your free trial →</a><a class="text-link" href="/guides/features">Explore the full feature guide</a></div></section>
 <section id="pricing" class="shell plan-section" aria-labelledby="plans-title">
   <div class="section-heading"><span class="eyebrow">MONTHLY PRICING</span>
     <h2 id="plans-title">Choose your web address</h2>
@@ -175,11 +332,11 @@
       <a class="plan-more" href="/guides/features">See included features</a>
     </article>
     <article class="plan-box professional">
-      <span class="plan-tag">Custom domain coming soon</span>
+      <span class="plan-tag">Custom domain included</span>
       <h3>Professional</h3>
       <p>Use a domain you already own.</p>
       <div class="plan-price">J$9,000 <small>/ month</small></div>
-      <p>US$56.66 monthly with both subscriptions</p>
+      <p>US$56.66 per month · one subscription</p>
       <div class="address"><span aria-hidden="true">↗</span> www.<b>yoursalon.com</b></div>
       <ul><li>Standard plus one custom web address</li><li>Guided setup and a managed SSL certificate</li><li>Domain registration and renewal sold separately</li></ul>
       <a class="button primary" href="/onboarding?plan=professional">Choose Professional →</a>
@@ -187,18 +344,18 @@
     </article>
   </div>
   <div class="plan-notes">
-    <p><strong>Professional starts with the Standard trial.</strong> Choosing it saves your preference. The US$24.99 monthly add-on requires separate PayPal approval when available and has no free trial.</p>
+    <p><strong>New Professional customers use one US$56.66 monthly PayPal subscription.</strong> Already on Standard? The optional US$24.99 monthly custom domain add-on is for existing subscribers. <span data-professional-availability>Professional checkout is being prepared.</span></p>
     <p>JMD prices are estimates. PayPal bills in USD. Exchange rates and bank fees may vary. <a href="/terms">Billing terms</a></p>
   </div>
 </section>
-<section class="learn"><div class="shell">
-  <h2>Explore ICSS Bookings</h2>
-  <div class="learn-links">
-    <a href="/guides/features"><strong>Appointments &amp; clients</strong><span>See how deposits, reminders and rescheduling work.</span></a>
-    <a href="/guides/shop"><strong>Online shop</strong><span>Follow an order from product selection to delivery.</span></a>
-    <a href="/guides/jamaica"><strong>Made in Jamaica</strong><span>Explore local payments and a sample workday.</span></a>
-  </div>
-</div></section>
+
+<section class="shell section home-faq" id="questions"><div class="home-heading"><h2>Questions before you get started?</h2><p>Here are some things business owners ask about ICSS Bookings.</p></div><div class="home-faq-list">
+<details><summary>Do I need to know how to build a website?</summary><p>No. Choose a template and add your colours, logo, services and availability using the website builder. You can preview changes before publishing.</p></details>
+<details><summary>Can my customers pay deposits online?</summary><p>Yes. You can configure deposits or full payment for each service and connect supported payment gateways. Bank transfer and Lynk receipt review are available too.</p></details>
+<details><summary>Can I sell products as well as accept bookings?</summary><p>Yes. The online shop is included in both plans and can be enabled whenever you need it. Manage stock, payment verification, delivery options and order updates from the dashboard.</p></details>
+<details><summary>Can I use my own domain?</summary><p>Professional will let you connect one custom web address. New Professional customers use one subscription. Existing Standard customers can add a custom domain separately when setup is available.</p><a class="text-link" href="/guides/domains">Read the custom domain guide →</a></details>
+<details><summary>How does the free trial work?</summary><p>Standard starts with seven days free, then US$31.67 per month. Professional is US$56.66 monthly through one PayPal subscription. For existing Standard customers, the optional add-on is US$24.99 monthly, billed separately. Jamaican dollar amounts are estimates.</p></details>
+</div><div class="home-section-action"><a class="text-link" href="/faq">Read all frequently asked questions →</a></div></section>
 <section class="shell consultation-callout" aria-labelledby="consultation-heading">
   <div>
     <h2 id="consultation-heading">Want to talk it through first?</h2>
@@ -242,4 +399,5 @@
   </div>
 </footer>
 <script src="/js/marketing.js" defer></script>
+<script src="/js/home.js" defer></script>
 </body></html>

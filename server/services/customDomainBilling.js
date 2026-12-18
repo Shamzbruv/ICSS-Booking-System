@@ -62,6 +62,7 @@ function addonCovers(addon, now = new Date()) {
 
 function entitlementFor(tenant, addon, now = new Date()) {
     if (!baseAccessActive(tenant)) return { entitled: false, reason: 'base_inactive' };
+    if (tenant.custom_domain_included === true && tenant.paypal_subscription_id && ["paid", "trial"].includes(String(tenant.subscription_status).toLowerCase())) return { entitled: true, reason: "professional_subscription" };
     const cover = addonCovers(addon, now);
     return { entitled: cover.covered, reason: cover.reason };
 }
@@ -76,7 +77,7 @@ async function currentAddon(tenantId, client = db) {
 }
 
 async function tenantEntitlement(tenantId, client = db) {
-    const { rows } = await client.query('SELECT id, slug, name, active, subscription_status FROM tenants WHERE id=$1', [tenantId]);
+    const { rows } = await client.query('SELECT id, slug, name, active, subscription_status, custom_domain_included, paypal_subscription_id FROM tenants WHERE id=$1', [tenantId]);
     if (!rows[0]) return { entitled: false, reason: 'no_tenant', addon: null, tenant: null };
     const addon = await currentAddon(tenantId, client);
     return { ...entitlementFor(rows[0], addon), addon, tenant: rows[0] };
@@ -150,6 +151,7 @@ function approveLink(subscription) {
  * Returns { state: 'approve', approveUrl } | { state: 'already_active' | 'pending_payment', addon }.
  */
 async function startCheckout({ tenant, user, hostname = null }) {
+    if (tenant.custom_domain_included === true) throw httpError(409, "Your Professional subscription already includes one custom domain.");
     const config = getCustomDomainConfig();
     const problems = checkoutConfigProblems(config);
     if (problems.length) throw httpError(503, 'Custom domain checkout is not available right now.', { problems });
@@ -157,7 +159,8 @@ async function startCheckout({ tenant, user, hostname = null }) {
     await assertPlanMatchesConfig(config);
 
     const plan = await db.transaction(async client => {
-        await client.query('SELECT id FROM tenants WHERE id=$1 FOR UPDATE', [tenant.id]);
+        const locked = await client.query('SELECT custom_domain_included FROM tenants WHERE id=$1 FOR UPDATE', [tenant.id]);
+        if (locked.rows[0]?.custom_domain_included === true) throw httpError(409, 'Your Professional subscription already includes one custom domain.');
         const { rows } = await client.query(
             `SELECT * FROM tenant_addons WHERE tenant_id=$1 AND addon_key='custom_domain' AND status = ANY($2::text[]) FOR UPDATE`,
             [tenant.id, OPEN_STATUSES]);

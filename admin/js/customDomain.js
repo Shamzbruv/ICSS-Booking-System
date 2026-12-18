@@ -87,6 +87,17 @@
         el('cdTotalPrice').textContent = `${jmd(d.pricing.totalJmd)}/mo`;
         el('cdDisclosure').textContent = d.pricing.disclosure;
         el('cdAcceptAmount').textContent = usd(d.pricing.addonUsd);
+        const bundled = d.includedInProfessional === true;
+        el('cdBaseLabel').textContent = bundled ? 'Professional subscription' : 'ICSS Bookings plan';
+        el('cdAddonLabel').textContent = bundled ? 'Custom domain' : 'Custom domain add-on';
+        el('cdPriceNote').textContent = bundled ? 'One custom address included in your Professional subscription.' : 'One custom address included. Billed by PayPal separately from your plan, with its own monthly date.';
+        el('cdPaymentStepLabel').textContent = bundled ? 'Included in Professional' : 'Pay with PayPal';
+        if (bundled) {
+            el('cdBasePrice').textContent = 'US$56.66/mo';
+            el('cdAddonPrice').textContent = 'Included';
+            el('cdAddonJmd').textContent = 'No additional payment';
+            el('cdDisclosure').textContent = 'Your Professional subscription includes a custom domain. Registration and renewal are paid to your domain provider.';
+        }
 
         const addon = d.addon;
         const domain = d.domain;
@@ -187,7 +198,15 @@
     }
 
     function renderBilling(addon, domain, paidOrPending) {
-        show('cdBilling', Boolean(addon));
+        const bundled = state.data.includedInProfessional === true;
+        show('cdBilling', bundled || Boolean(addon));
+        if (bundled && !addon) {
+            el('cdBillingFacts').replaceChildren(h('dt', {text:'Plan'}), h('dd', {text:'Professional · US$56.66/month'}), h('dt', {text:'Custom domain'}), h('dd', {text:'Included'}));
+            el('cdDisconnectBtn').hidden = !domain;
+            el('cdCancelBtn').hidden = true;
+            el('cdBillingNote').textContent = 'Disconnecting your domain does not change your Professional subscription. Manage your subscription directly in PayPal.';
+            return;
+        }
         if (!addon) return;
         const facts = [
             ['Status', ADDON_LABELS[addon.status] || addon.status],

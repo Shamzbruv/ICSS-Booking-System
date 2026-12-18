@@ -350,6 +350,10 @@ async function runMigrations(client) {
     // Signup preference only. Custom hostname access always requires a separate entitlement.
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS custom_domain_interest BOOLEAN NOT NULL DEFAULT FALSE`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS custom_domain_interest BOOLEAN NOT NULL DEFAULT FALSE`);
+    await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS signup_tier TEXT NOT NULL DEFAULT 'standard'`);
+    await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS paypal_checkout_plan_id TEXT`);
+    await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS paypal_checkout_trial_days INTEGER`);
+    await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS custom_domain_included BOOLEAN NOT NULL DEFAULT FALSE`);
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS admin_owner_name TEXT`);
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS terms_version TEXT`);
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ`);

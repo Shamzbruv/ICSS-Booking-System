@@ -91,18 +91,18 @@
       </ul>
     </div>
     <div class="cd-price" aria-label="Price">
-      <div class="cd-price-line"><span>ICSS Bookings plan</span><strong id="cdBasePrice">J$5,000/mo</strong></div>
-      <div class="cd-price-line"><span>Custom domain add-on</span><strong id="cdAddonPrice">+ US$25.34/mo</strong></div>
+      <div class="cd-price-line"><span id="cdBaseLabel">ICSS Bookings plan</span><strong id="cdBasePrice">J$5,000/mo</strong></div>
+      <div class="cd-price-line"><span><span id="cdAddonLabel">Custom domain add-on</span></span><strong id="cdAddonPrice">+ US$24.99/mo</strong></div>
       <div class="cd-price-line cd-price-approx"><span></span><span id="cdAddonJmd">about J$4,000</span></div>
       <div class="cd-price-line cd-price-total"><span>About</span><strong id="cdTotalPrice">J$9,000/mo</strong></div>
-      <p class="cd-small">One custom address included. Billed by PayPal separately from your plan, with its own monthly date.</p>
+      <p class="cd-small" id="cdPriceNote">One custom address included. Billed by PayPal separately from your plan, with its own monthly date.</p>
     </div>
   </section>
 
   <!-- Steps -->
   <ol class="cd-steps" id="cdSteps" aria-label="Setup steps">
     <li data-step="1">Choose address</li>
-    <li data-step="2">Pay with PayPal</li>
+    <li data-step="2" id="cdPaymentStepLabel">Pay with PayPal</li>
     <li data-step="3">Add DNS records</li>
     <li data-step="4">Go live</li>
   </ol>
@@ -198,7 +198,7 @@
       <button class="btn btn-secondary" type="button" id="cdDisconnectBtn" hidden>Disconnect domain</button>
       <button class="btn btn-danger" type="button" id="cdCancelBtn" hidden>Cancel add-on</button>
     </div>
-    <p class="cd-small">Disconnecting stops using the address but doesn't stop billing. Cancelling stops future PayPal payments; your domain stays connected until the paid period ends. Your ICSS Bookings plan is not affected either way.</p>
+    <p class="cd-small" id="cdBillingNote">Disconnecting stops using the address but doesn't stop billing. Cancelling stops future PayPal payments; your domain stays connected until the paid period ends. Your ICSS Bookings plan is not affected either way.</p>
   </section>
 </div>
 
@@ -207,7 +207,7 @@
   <div class="modal cd-modal">
     <h3 id="cdDisconnectTitle">Disconnect <span class="cd-domain-name"></span>?</h3>
     <p>Visitors to this address will no longer see your website. Your ICSS link (<span class="cd-icss-url"></span>) keeps working, so share that instead.</p>
-    <p>This does <strong>not</strong> cancel the add-on payment. You can connect again later; if you do, you'll add the DNS records again.</p>
+    <p>This does <strong>not</strong> cancel your subscription. You can connect again later; if you do, you'll add the DNS records again.</p>
     <div class="cd-actions">
       <button class="btn btn-danger" type="button" id="cdConfirmDisconnect">Disconnect</button>
       <button class="btn btn-secondary" type="button" data-close>Keep it</button>
