@@ -316,9 +316,9 @@ router.post('/paypal/create-subscription', paymentLimiter, async (req, res) => {
             `INSERT INTO pending_signups (
                 signup_token, tenant_slug, tenant_name, admin_email, admin_password_hash,
                 admin_owner_name, theme_id, plan_id, terms_version, terms_accepted_at,
-                terms_acceptance_ip, terms_acceptance_user_agent
+                terms_acceptance_ip, terms_acceptance_user_agent, custom_domain_interest
              )
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), $10, $11)`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), $10, $11, $12)`,
             [
                 signup_token,
                 null,
@@ -330,7 +330,8 @@ router.post('/paypal/create-subscription', paymentLimiter, async (req, res) => {
                 normalizedPlanId,
                 terms_version,
                 acceptanceIp,
-                acceptanceUserAgent
+                acceptanceUserAgent,
+                req.body.custom_domain_interest === true
             ]
         );
 

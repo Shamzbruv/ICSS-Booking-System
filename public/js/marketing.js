@@ -1,3 +1,19 @@
+// Keep previously shared homepage sections reachable after moving them to guides.
+function openLegacyGuide() {
+  if (location.pathname !== '/') return;
+  const sections = {
+    features: ['product-updates', 'features', 'everything', 'newsletters', 'return-visits', 'patient-workspace', 'featured-templates'],
+    templates: ['your-space', 'showcase'],
+    shop: ['online-shop'],
+    jamaica: ['made-in-jamaica', 'a-day'],
+  };
+  for (const [guide, ids] of Object.entries(sections)) {
+    if (ids.includes(location.hash.slice(1))) location.replace('/guides/' + guide + location.search + location.hash);
+  }
+}
+openLegacyGuide();
+window.addEventListener('hashchange', openLegacyGuide);
+
 const toggle = document.querySelector('.menu-toggle');
 const nav = document.getElementById('primaryNav');
 function closeMenu() { nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Open navigation'); }
@@ -182,8 +198,8 @@ document.getElementById('year').textContent = new Date().getFullYear();
   const select = document.getElementById('shopTryTemplate');
   const source = document.getElementById('spaceTemplate');
   const link = document.getElementById('shopTryLink');
-  if (select && source && link) {
-    select.innerHTML = source.innerHTML;
+  if (select && link) {
+    if (source) select.innerHTML = source.innerHTML;
     select.value = 'hairdresser';
     const sync = () => { link.href = `/demo/${encodeURIComponent(select.value)}/shop?shop=1`; };
     select.addEventListener('change', sync);

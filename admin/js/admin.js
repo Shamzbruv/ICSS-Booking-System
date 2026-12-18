@@ -697,9 +697,22 @@ async function ensureCustomDomainEntry() {
         const cached = JSON.parse(sessionStorage.getItem('icss.cd.enabled') || 'null');
         if (cached && Date.now() - cached.at < 10 * 60 * 1000) enabled = cached.enabled;
     } catch { /* storage unavailable */ }
-    if (enabled === null && ['settings.html', 'customize.html', 'custom-domain.html'].includes(page)) {
+    if ((enabled === null || page === 'settings.html') && ['settings.html', 'customize.html', 'custom-domain.html'].includes(page)) {
         try {
-            enabled = Boolean((await apiFetch('/api/v1/custom-domain')).enabled);
+            const status = await apiFetch('/api/v1/custom-domain');
+            enabled = Boolean(status.enabled);
+            if (!enabled && status.requestedAtSignup && page === 'settings.html') {
+                const header = document.querySelector('.page-header');
+                if (header && !document.getElementById('domainPreference')) {
+                    const info = document.createElement('a');
+                    info.id = 'domainPreference';
+                    info.className = 'card';
+                    info.style.display = 'block';
+                    info.href = '/guides/domains';
+                    info.textContent = 'Professional selected at signup · Custom domains coming soon. No add-on charge yet. Learn more →';
+                    header.after(info);
+                }
+            }
             sessionStorage.setItem('icss.cd.enabled', JSON.stringify({ enabled, at: Date.now() }));
         } catch { enabled = false; }
     }

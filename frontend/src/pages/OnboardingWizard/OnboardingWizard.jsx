@@ -41,6 +41,17 @@ function StepDots({ current }) {
 }
 
 // ── Step 0: Business Basics ──────────────────────────────────────────────────
+function PlanSummary({ professional }) {
+  return <p className={s.planSummary} aria-live="polite">
+    <strong>Standard · 7 days free</strong>, then US${MONTHLY_PRICE_USD} per month. Cancel anytime.
+    {professional && <span>Professional preference saved for signup. Custom domains are coming soon.
+      Only Standard is included in this checkout. The US$24.99 monthly add-on will need separate
+      PayPal approval, bringing the total to US${(Number(MONTHLY_PRICE_USD) + 24.99).toFixed(2)} per month.
+      Domain registration and renewal are separate. <a href="/guides/domains" target="_blank" rel="noopener noreferrer">See setup details ↗</a>
+    </span>}
+  </p>;
+}
+
 function StepBasics({ data, onChange, onNext }) {
   const [err, setErr] = useState('');
 
@@ -64,7 +75,17 @@ function StepBasics({ data, onChange, onNext }) {
   return (
     <>
       <h1 className={s.wizard__title}>Start your free trial</h1>
-      <p className={s.wizard__subtitle}>7 days free, then {'$'}{MONTHLY_PRICE_USD} USD/month. Cancel anytime.</p>
+      <fieldset className={s.planChoices}>
+        <legend>Choose your plan</legend>
+        {['Standard', 'Professional'].map(name => (
+          <label key={name}>
+            <input type="radio" name="plan" checked={Boolean(data.professional) === (name === 'Professional')}
+              onChange={() => onChange('professional', name === 'Professional')} />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+      <PlanSummary professional={data.professional} />
       <div className={s.wizard__field}>
         <label className={s.wizard__label} htmlFor="business-name">Business Name</label>
         <input id="business-name" autoComplete="organization" required value={data.businessName} onChange={e => onChange('businessName', e.target.value)} placeholder="e.g. Luxe Hair Studio" />
@@ -190,6 +211,7 @@ function StepPayPal({ data, onNext }) {
         admin_owner_name: data.ownerName,
         theme_id:         data.themeId || null,
         plan_id:          'starter',
+        custom_domain_interest: data.professional === true,
         terms_accepted:   Boolean(data.termsAccepted),
         terms_version:    TERMS_VERSION,
       });
@@ -263,7 +285,7 @@ function StepPayPal({ data, onNext }) {
   return (
     <>
       <h1 className={s.wizard__title}>Start your free trial</h1>
-      <p className={s.wizard__subtitle}>7 days free, then <strong>{'$'}{MONTHLY_PRICE_USD} USD/month</strong>. Cancel anytime.</p>
+      <PlanSummary professional={data.professional} />
       <div style={{ padding: '24px', textAlign: 'center', background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
         <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
           ICSS Booking Management — Monthly Plan
@@ -308,17 +330,19 @@ function StepSuccess({ navigate }) {
 const PERSIST_KEY = 'icss_onboarding';
 
 // Fields safe to persist across refreshes (password is explicitly excluded)
-const SAFE_FIELDS = ['businessName', 'ownerName', 'email', 'themeId', 'themeName', 'termsAccepted'];
+const SAFE_FIELDS = ['professional', 'businessName', 'ownerName', 'email', 'themeId', 'themeName', 'termsAccepted'];
 
 export default function OnboardingWizard() {
   const navigate = useNavigate();
+  const requestedPlan = new URLSearchParams(window.location.search).get('plan');
+  const explicitPlan = ['standard', 'professional'].includes(requestedPlan);
   const [preferred, setPreferred] = useState(() => {
     const key = new URLSearchParams(window.location.search).get('template') || '';
     return /^[a-z-]{1,48}$/.test(key) ? key : '';
   });
 
   const [step, setStep] = useState(() => {
-    if (preferred) return 0;
+    if (preferred || explicitPlan) return 0;
     try {
       const saved = localStorage.getItem(PERSIST_KEY);
       return saved ? (JSON.parse(saved).step ?? 0) : 0;
@@ -330,6 +354,7 @@ export default function OnboardingWizard() {
       const saved = localStorage.getItem(PERSIST_KEY);
       const parsed = saved ? JSON.parse(saved).data : {};
       return {
+        professional: explicitPlan ? requestedPlan === 'professional' : parsed.professional === true,
         businessName: parsed.businessName || '',
         ownerName:    parsed.ownerName    || '',
         email:        parsed.email        || '',
@@ -339,7 +364,7 @@ export default function OnboardingWizard() {
         termsAccepted: Boolean(parsed.termsAccepted),
       };
     } catch {
-      return { businessName: '', ownerName: '', email: '', password: '', themeId: '', themeName: '', termsAccepted: false };
+      return { professional: requestedPlan === 'professional', businessName: '', ownerName: '', email: '', password: '', themeId: '', themeName: '', termsAccepted: false };
     }
   });
 
@@ -347,6 +372,12 @@ export default function OnboardingWizard() {
   useEffect(() => {
     const safeSave = Object.fromEntries(SAFE_FIELDS.map(k => [k, data[k]]));
     localStorage.setItem(PERSIST_KEY, JSON.stringify({ step, data: safeSave }));
+    // Once applied, a plan link must not override a later choice on refresh.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('plan')) {
+      url.searchParams.delete('plan');
+      window.history.replaceState(window.history.state, '', url);
+    }
   }, [step, data]);
 
   // Receive theme choice coming back from ThemeSelector
