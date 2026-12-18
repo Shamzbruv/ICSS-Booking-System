@@ -91,9 +91,9 @@ async function processProvisioningJob(job) {
             for (let suffix = 1; suffix <= 10 && !tenant; suffix++) {
                 try {
                     const tenantResult = await client.query(
-                    `INSERT INTO tenants (slug, name, plan_id, theme_id, paypal_subscription_id, paypal_plan_id, subscription_status)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-                    [finalSlug, signup.tenant_name, planId, signup.theme_id, paypalSubId, paypalPlanId, initialSubscriptionStatus]
+                    `INSERT INTO tenants (slug, name, plan_id, theme_id, paypal_subscription_id, paypal_plan_id, subscription_status, custom_domain_interest)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+                    [finalSlug, signup.tenant_name, planId, signup.theme_id, paypalSubId, paypalPlanId, initialSubscriptionStatus, signup.custom_domain_interest === true]
                     );
                     tenant = tenantResult.rows[0];
                 } catch (err) {

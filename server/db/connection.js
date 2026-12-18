@@ -347,6 +347,9 @@ async function runMigrations(client) {
 
     // Ensure columns exist if table was already created
     try { await client.query(`ALTER TABLE pending_signups ALTER COLUMN tenant_slug DROP NOT NULL`); } catch(e){}
+    // Signup preference only. Custom hostname access always requires a separate entitlement.
+    await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS custom_domain_interest BOOLEAN NOT NULL DEFAULT FALSE`);
+    await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS custom_domain_interest BOOLEAN NOT NULL DEFAULT FALSE`);
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS admin_owner_name TEXT`);
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS terms_version TEXT`);
     await client.query(`ALTER TABLE pending_signups ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ`);

@@ -29,9 +29,12 @@ test('mobile workspaces do not retain desktop-only minimum widths', () => {
   assert.match(consoleCss, /\.sidebarOpen\s*\{\s*transform:\s*translateX\(0\)/);
 });
 
-test('homepage actions are CSP-safe', () => {
+test('homepage and guide actions are CSP-safe and the template showcase is reachable', () => {
   const home = read('public/index.html');
-  assert.doesNotMatch(home, /onclick=/i);
-  assert.match(home, /<a[^>]+href="#showcase"/);
-  assert.match(home, /<section[^>]+id="showcase"/);
+  for (const page of ['index.html', 'guides/features.html', 'guides/templates.html', 'guides/shop.html', 'guides/jamaica.html', 'guides/domains.html']) {
+    assert.doesNotMatch(read('public/' + page), /onclick=/i);
+  }
+  assert.match(home, /<a[^>]+href="\/guides\/templates"/);
+  assert.match(read('public/guides/features.html'), /<a[^>]+href="\/guides\/templates#showcase"/);
+  assert.match(read('public/guides/templates.html'), /<section[^>]+id="showcase"/);
 });

@@ -31,6 +31,7 @@ async function statusPayload(tenant) {
     const config = getCustomDomainConfig();
     const base = {
         enabled: config.enabled,
+        requestedAtSignup: tenant.custom_domain_interest === true,
         icssUrl: `${config.platformOrigin}/${tenant.slug}`,
         pricing: {
             addonUsd: config.priceUsd, currency: config.currency, addonJmd: config.priceJmd,
