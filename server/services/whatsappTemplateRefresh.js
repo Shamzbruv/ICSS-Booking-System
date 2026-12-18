@@ -51,23 +51,32 @@ async function syncTemplate(connection, type, existing, record) {
 
     // Keep the Content SID if approval cannot be checked or submitted yet.
     const approvalsUrl = `${CONTENT_URL}/${sid}/ApprovalRequests`;
+    let approval;
     try {
         const { data } = await contentRequest(connection, 'get', approvalsUrl);
-        const approval = data.whatsapp;
-        if (approval?.status === 'approved' && approval.category?.toUpperCase() === 'UTILITY') {
-            return { sid, status: 'active' };
-        }
-        if (['approved', 'rejected', 'paused', 'disabled'].includes(approval?.status)) {
-            return { sid, status: 'rejected', reason: approval.rejection_reason || `WhatsApp status ${approval.status} (${approval.category || 'no category'})` };
-        }
-        if (!approval?.status || approval.status === 'unsubmitted') {
-            await contentRequest(connection, 'post', `${approvalsUrl}/WhatsApp`, { name, category: 'UTILITY' });
-        }
-        return { sid, status: 'in_review' };
+        approval = data.whatsapp;
     } catch (error) {
-        if (twilioErrorCode(error) === '92009') return { sid, status: 'in_review' };
-        return { sid, status: 'retrying', reason: connectionError(error) };
+        // Twilio may have a Content resource before it has an approval request for it.
+        if (error.response?.status !== 404) {
+            return { sid, status: 'retrying', reason: `Approval lookup: ${connectionError(error)}` };
+        }
     }
+    if (approval?.status === 'approved' && approval.category?.toUpperCase() === 'UTILITY') {
+        return { sid, status: 'active' };
+    }
+    if (['approved', 'rejected', 'paused', 'disabled'].includes(approval?.status)) {
+        return { sid, status: 'rejected', reason: approval.rejection_reason || `WhatsApp status ${approval.status} (${approval.category || 'no category'})` };
+    }
+    if (approval?.status && approval.status !== 'unsubmitted') return { sid, status: 'in_review' };
+
+    try {
+        await contentRequest(connection, 'post', `${approvalsUrl}/whatsapp`, { name, category: 'UTILITY' });
+    } catch (error) {
+        if (twilioErrorCode(error) !== '92009') {
+            return { sid, status: 'retrying', reason: `Approval submission: ${connectionError(error)}` };
+        }
+    }
+    return { sid, status: 'in_review' };
 }
 
 async function refreshTemplates(connection, baseline, previous) {
@@ -79,7 +88,7 @@ async function refreshTemplates(connection, baseline, previous) {
         const records = catalog.get(`icss_${type}_${VERSION}`) || [];
         const record = records.find(item => item.types?.['twilio/text']?.body === drafts[type].body) || records[0];
         try { return [type, await syncTemplate(connection, type, previous[type], record)]; }
-        catch (error) { return [type, { status: 'retrying', reason: connectionError(error) }]; }
+        catch (error) { return [type, { status: 'retrying', reason: `Content template: ${connectionError(error)}` }]; }
     }));
     const overridden = pending.filter(type => !automatic.includes(type)).map(type => [type, { status: 'overridden' }]);
     return { ...previous, ...Object.fromEntries([...updated, ...overridden]) };

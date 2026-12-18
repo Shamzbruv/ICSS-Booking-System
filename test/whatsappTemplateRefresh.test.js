@@ -22,7 +22,7 @@ require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, e
         content.push({ sid, account_sid: account, ...data });
         return { data: { sid } };
     }
-    const [, sid, submit] = url.match(/\/(HX[\da-f]{32})\/ApprovalRequests(\/WhatsApp)?$/i);
+    const [, sid, submit] = url.match(/\/(HX[\da-f]{32})\/ApprovalRequests(\/whatsapp)?$/);
     if (submit) {
         assert.equal(method, 'post');
         assert.equal(data.category, 'UTILITY');
@@ -30,6 +30,9 @@ require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, e
         assert.ok(!approvals.has(sid));
         approvals.set(sid, { status: 'pending', category: 'UTILITY' });
         submissions++;
+    }
+    if (!approvals.has(sid)) {
+        throw Object.assign(new Error('Approval request not found'), { response: { status: 404, data: { code: 20404 } } });
     }
     return { data: { whatsapp: approvals.get(sid) } };
 } };
@@ -39,6 +42,10 @@ const { runTemplateRefresh, formatRefreshedVariables } = require('../server/serv
 test('publishes booking layouts without replacing live templates before Utility approval', async () => {
     const db = new PGlite();
     try {
+        content.push({
+            sid: 'HX' + '1'.repeat(32), account_sid: account, friendly_name: 'icss_confirmation_v3',
+            types: { 'twilio/text': { body: drafts.confirmation.body } }
+        });
         await db.exec('CREATE TABLE whatsapp_settings (id integer PRIMARY KEY, config jsonb, updated_at timestamptz)');
         const templates = Object.fromEntries(Object.keys(drafts).map(type => [type, 'HX' + 'a'.repeat(32)]));
         await db.query('INSERT INTO whatsapp_settings VALUES (1, $1, NOW())', [JSON.stringify({ sid: account, from: sender, token: 'test-token', templates })]);
