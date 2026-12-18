@@ -296,7 +296,7 @@ test('checkout refuses a PayPal plan that does not match the advertised price', 
     t.mock.method(paypal, 'getPlan', async () => ({
         status: 'ACTIVE', billing_cycles: [{ tenure_type: 'REGULAR', frequency: { interval_unit: 'MONTH', interval_count: 1 }, pricing_scheme: { fixed_price: { value: '31.67', currency_code: 'USD' } } }],
     }));
-    await assert.rejects(billing.startCheckout({ tenant, user: null }), /expected 25\.34/);
+    await assert.rejects(billing.startCheckout({ tenant, user: null }), /expected 24\.99/);
     assert.equal(create.mock.callCount(), 0);
     billing._resetPlanCache();
 });
