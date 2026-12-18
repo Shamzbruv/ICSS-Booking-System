@@ -32,6 +32,7 @@ async function statusPayload(tenant) {
     const base = {
         enabled: config.enabled,
         requestedAtSignup: tenant.custom_domain_interest === true,
+        includedInProfessional: tenant.custom_domain_included === true,
         icssUrl: `${config.platformOrigin}/${tenant.slug}`,
         pricing: {
             addonUsd: config.priceUsd, currency: config.currency, addonJmd: config.priceJmd,
@@ -54,7 +55,7 @@ async function statusPayload(tenant) {
     }
     return {
         ...base,
-        available: { checkout: checkoutConfigProblems(config).length === 0, connect: provisioningConfigProblems(config).length === 0 },
+        available: { checkout: tenant.custom_domain_included !== true && checkoutConfigProblems(config).length === 0, connect: provisioningConfigProblems(config).length === 0 },
         cnameTarget: config.cnameTarget,
         entitled: entitlement.entitled,
         entitlementReason: entitlement.reason,

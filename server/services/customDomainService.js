@@ -78,7 +78,7 @@ async function findRoutableDomain(hostname) {
     if (cached && Date.now() - cached.at < ROUTE_TTL) return cached.value;
     let value = null;
     const { rows } = await db.query(
-        `SELECT d.id, d.hostname, d.tenant_id, t.slug, t.active, t.subscription_status
+        `SELECT d.id, d.hostname, d.tenant_id, t.slug, t.active, t.subscription_status, t.custom_domain_included, t.paypal_subscription_id
          FROM tenant_domains d JOIN tenants t ON t.id = d.tenant_id
          WHERE d.hostname = $1 AND d.status = 'active' AND d.suspended_by_platform = false LIMIT 1`, [key]);
     if (rows[0]) {
@@ -168,7 +168,7 @@ function ensureProvisioningReady() {
 async function connectDomain({ tenant, user, hostname }) {
     const config = ensureProvisioningReady();
     const entitlement = await billing.tenantEntitlement(tenant.id);
-    if (!entitlement.entitled) throw httpError(402, 'Add the custom domain add-on before connecting a domain.', { code: 'not_entitled' });
+    if (!entitlement.entitled) throw httpError(402, 'An active Professional subscription or custom domain add-on is required before connecting a domain.', { code: 'not_entitled' });
     const parsed = (await checkHostname(tenant, hostname));
     let domain;
     try {

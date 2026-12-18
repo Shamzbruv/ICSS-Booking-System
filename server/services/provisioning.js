@@ -85,15 +85,18 @@ async function processProvisioningJob(job) {
             const paypalSubId = signup.paypal_subscription_id;
             const paypalPlanId = payload.paypal_plan_id || payload.plan_id || null;
             const planId = normalizeInternalSignupPlanId(signup.plan_id);
-            const initialSubscriptionStatus = isConfiguredTrialPlan(paypalPlanId) ? 'trial' : 'paid';
+            if (signup.paypal_checkout_plan_id && signup.paypal_checkout_plan_id !== paypalPlanId) throw new Error('Provisioning plan does not match the verified signup.');
+            const professional = signup.signup_tier === 'professional' && Boolean(signup.paypal_checkout_plan_id && paypalPlanId === signup.paypal_checkout_plan_id);
+            if (signup.signup_tier === 'professional' && !professional) throw new Error('Professional subscription has not been verified.');
+            const initialSubscriptionStatus = (signup.paypal_checkout_trial_days ?? (isConfiguredTrialPlan(paypalPlanId) ? 7 : 0)) > 0 ? 'trial' : 'paid';
             let finalSlug = slugifyBusinessName(signup.tenant_name);
             let tenant = null;
             for (let suffix = 1; suffix <= 10 && !tenant; suffix++) {
                 try {
                     const tenantResult = await client.query(
-                    `INSERT INTO tenants (slug, name, plan_id, theme_id, paypal_subscription_id, paypal_plan_id, subscription_status, custom_domain_interest)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-                    [finalSlug, signup.tenant_name, planId, signup.theme_id, paypalSubId, paypalPlanId, initialSubscriptionStatus, signup.custom_domain_interest === true]
+                    `INSERT INTO tenants (slug, name, plan_id, theme_id, paypal_subscription_id, paypal_plan_id, subscription_status, custom_domain_interest, custom_domain_included)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+                    [finalSlug, signup.tenant_name, planId, signup.theme_id, paypalSubId, paypalPlanId, initialSubscriptionStatus, signup.custom_domain_interest === true, professional]
                     );
                     tenant = tenantResult.rows[0];
                 } catch (err) {

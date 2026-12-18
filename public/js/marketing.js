@@ -207,3 +207,13 @@ document.getElementById('year').textContent = new Date().getFullYear();
     sync();
   }
 })();
+
+// Display the current readiness of the single Professional checkout without exposing plan IDs.
+(() => {
+  const notices = document.querySelectorAll('[data-professional-availability]');
+  if (!notices.length) return;
+  fetch('/api/v1/payments/paypal/signup-availability', {cache:'no-store'})
+    .then(r => { if (!r.ok) throw new Error('Availability unavailable'); return r.json(); })
+    .then(({professional}) => { for (const notice of notices) notice.hidden = professional === true; })
+    .catch(() => {});
+})();

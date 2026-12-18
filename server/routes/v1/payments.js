@@ -12,8 +12,9 @@ const { retiredStarterNames } = require('../../db/careerStarters');
 const { paymentLimiter } = require('../../middleware/rateLimiter');
 const { enqueueProvisioningJob } = require('../../services/provisioning');
 const { enqueueEmailOutbox } = require('../../services/emailOutbox');
-const { getPayPalSignupConfig, normalizeInternalSignupPlanId } = require('../../services/paypalConfig');
-const { verifySignupSubscription } = require('../../services/paypalApi');
+const { getPayPalSignupConfig, normalizeInternalSignupPlanId, validateProfessionalPlan, signupConfigForPending } = require('../../services/paypalConfig');
+const { verifySignupSubscription, getPlan } = require('../../services/paypalApi');
+const { getCustomDomainConfig, provisioningConfigProblems } = require('../../services/customDomainConfig');
 const CURRENT_TERMS_VERSION = '2026-05-05';
 
 // Helper to enforce webhook idempotency
@@ -33,16 +34,17 @@ async function checkIdempotency(provider, eventId, payload) {
     }
 }
 
-async function sendSignupWelcomeEmailOnce(signupToken, signupConfig = getPayPalSignupConfig()) {
+async function sendSignupWelcomeEmailOnce(signupToken, signupConfig = null) {
     if (!signupToken) return false;
     const pendingRes = await query(
-            `SELECT admin_email, admin_owner_name, tenant_name
+            `SELECT admin_email, admin_owner_name, tenant_name, signup_tier, paypal_checkout_plan_id, paypal_checkout_trial_days
              FROM pending_signups
              WHERE signup_token = $1`,
             [signupToken]
         );
     if (!pendingRes.rows.length) return false;
     const signup = pendingRes.rows[0];
+    signupConfig ||= signupConfigForPending(signup);
     await enqueueEmailOutbox({
         messageType:'signup_received',dedupeKey:`signup_received:${signupToken}`,recipient:signup.admin_email,
         payload:{ firstName:(signup.admin_owner_name || signup.admin_email).split(' ')[0],tenantName:signup.tenant_name,options:{ trialDays:signupConfig.trialDays,monthlyPriceUsd:signupConfig.monthlyPriceUsd } }
@@ -194,10 +196,14 @@ router.post('/paypal/webhook', async (req, res) => {
              if (custom_id) {
                  // Custom ID is the signup_token.
                  // We don't try to parse it as JSON. We just enqueue it securely.
-                 const pendingRes = await query(`SELECT tenant_slug FROM pending_signups WHERE signup_token = $1`, [custom_id]);
+                 const pendingRes = await query(`SELECT tenant_slug, signup_tier, paypal_checkout_plan_id, paypal_checkout_trial_days, paypal_subscription_id, status FROM pending_signups WHERE signup_token = $1`, [custom_id]);
                  if (pendingRes.rows.length > 0) {
                          const slug = pendingRes.rows[0].tenant_slug || null;
-                         const signupConfig = getPayPalSignupConfig();
+                         const pending = pendingRes.rows[0];
+                         const signupConfig = signupConfigForPending(pending);
+                         if (pending.status === "provisioned") return res.json({received:true});
+                         if (pending.paypal_subscription_id && pending.paypal_subscription_id !== paypalEvent.resource?.id) throw new Error("Signup already bound to a different subscription.");
+                         if (pending.signup_tier === "professional" && paypalEvent.resource?.status !== "ACTIVE") return res.json({received:true});
                          if (paypalEvent.resource?.plan_id !== signupConfig.planId || !paypalEvent.resource?.id) {
                              throw new Error('Verified PayPal event does not match the configured signup plan.');
                          }
@@ -208,7 +214,7 @@ router.post('/paypal/webhook', async (req, res) => {
                          );
                          if (!verified.rows.length) throw new Error('The signup session is expired or has already been provisioned.');
                          await enqueueProvisioningJob(slug, custom_id, paypalEvent.id, paypalEvent.resource);
-                         await sendSignupWelcomeEmailOnce(custom_id).catch((err) => {
+                         await sendSignupWelcomeEmailOnce(custom_id, signupConfig).catch((err) => {
                              console.error('[PayPal Webhook] Failed to send signup welcome email:', err.message);
                          });
                  } else {
@@ -239,7 +245,7 @@ router.post('/paypal/approve', paymentLimiter, async (req, res) => {
         if (!signup_token || !subscription_id) return res.status(400).json({ error: 'signup_token and subscription_id are required.' });
 
         const pendingRes = await query(
-            `SELECT tenant_slug,admin_email,admin_owner_name,tenant_name,status,expires_at,paypal_subscription_id
+            `SELECT tenant_slug,admin_email,admin_owner_name,tenant_name,status,expires_at,paypal_subscription_id,signup_tier,paypal_checkout_plan_id,paypal_checkout_trial_days
              FROM pending_signups
              WHERE signup_token = $1 AND expires_at>NOW()`,
             [signup_token]
@@ -248,9 +254,10 @@ router.post('/paypal/approve', paymentLimiter, async (req, res) => {
         const pending = pendingRes.rows[0];
         if (pending.paypal_subscription_id && pending.paypal_subscription_id !== subscription_id) return res.status(409).json({ error:'This signup is already bound to another PayPal subscription.' });
         if (pending.status === 'provisioned') return res.json({ success:true, duplicate:true, status:'provisioned' });
-        const signupConfig = getPayPalSignupConfig();
+        const signupConfig = signupConfigForPending(pending);
         if (!signupConfig.planId) return res.status(503).json({ error:'PayPal signup plan is not configured.' });
         const subscription = await verifySignupSubscription({ subscriptionId:subscription_id, signupToken:signup_token, expectedPlanId:signupConfig.planId });
+        if (pending.signup_tier === "professional" && subscription.status !== "ACTIVE") return res.status(409).json({error:"PayPal has not activated your Professional subscription yet."});
         await query(`UPDATE pending_signups SET status='payment_verified',paypal_subscription_id=$2,payment_verified_at=NOW() WHERE signup_token=$1`, [signup_token,subscription.id]);
         await enqueueProvisioningJob(pending.tenant_slug || null, signup_token, subscription.id, {
             manual_trigger:true, paypal_subscription_id:subscription.id, paypal_plan_id:subscription.plan_id
@@ -261,6 +268,17 @@ router.post('/paypal/approve', paymentLimiter, async (req, res) => {
         console.error('[PayPal Approve Error]', e);
         res.status(e.status || 500).json({ error: e.status && e.status < 500 ? e.message : 'PayPal subscription verification failed.' });
     }
+});
+
+function professionalCheckoutReady() {
+    const config = getPayPalSignupConfig('professional');
+    const domain = getCustomDomainConfig();
+    return Boolean(domain.enabled && !provisioningConfigProblems(domain).length &&
+        process.env.PAYPAL_WEBHOOK_ID && process.env.PAYPAL_SECRET && config.clientId &&
+        config.planId && config.planId !== domain.planId && config.planId !== domain.basePlanId);
+}
+router.get('/paypal/signup-availability', (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ professional: professionalCheckoutReady() });
 });
 
 // POST /api/v1/payments/paypal/create-subscription
@@ -298,9 +316,14 @@ router.post('/paypal/create-subscription', paymentLimiter, async (req, res) => {
 
         const bcrypt = require('bcryptjs');
         const hash = await bcrypt.hash(admin_password, 12);
-        const signupConfig = getPayPalSignupConfig();
+        const signupTier = plan_id === "professional" ? "professional" : "standard";
+        const signupConfig = getPayPalSignupConfig(signupTier);
+        if (signupTier === "professional") {
+            if (!professionalCheckoutReady()) return res.status(503).json({error:"Professional checkout is being prepared. Please check back soon."});
+            signupConfig.trialDays = validateProfessionalPlan(await getPlan(signupConfig.planId));
+        }
         if (!signupConfig.clientId || !signupConfig.planId) return res.status(503).json({ error:'PayPal signup is not configured.' });
-        const normalizedPlanId = normalizeInternalSignupPlanId(plan_id);
+        const normalizedPlanId = signupTier === "professional" ? signupConfig.internalPlanId : normalizeInternalSignupPlanId(plan_id);
         const signup_token = crypto.randomUUID();
         const acceptanceIp = req.ip || null;
         const acceptanceUserAgent = (req.get('user-agent') || '').slice(0, 512) || null;
@@ -316,9 +339,9 @@ router.post('/paypal/create-subscription', paymentLimiter, async (req, res) => {
             `INSERT INTO pending_signups (
                 signup_token, tenant_slug, tenant_name, admin_email, admin_password_hash,
                 admin_owner_name, theme_id, plan_id, terms_version, terms_accepted_at,
-                terms_acceptance_ip, terms_acceptance_user_agent, custom_domain_interest
+                terms_acceptance_ip, terms_acceptance_user_agent, custom_domain_interest, signup_tier, paypal_checkout_plan_id, paypal_checkout_trial_days
              )
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), $10, $11, $12)`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), $10, $11, $12, $13, $14, $15)`,
             [
                 signup_token,
                 null,
@@ -331,7 +354,8 @@ router.post('/paypal/create-subscription', paymentLimiter, async (req, res) => {
                 terms_version,
                 acceptanceIp,
                 acceptanceUserAgent,
-                req.body.custom_domain_interest === true
+                req.body.custom_domain_interest === true || signupTier === "professional",
+                signupTier, signupConfig.planId, signupConfig.trialDays
             ]
         );
 

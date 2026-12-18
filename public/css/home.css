@@ -1,0 +1,68 @@
+/* Homepage overview. The detailed guides share the existing marketing styles. */
+.home-heading{max-width:760px;margin-bottom:38px}
+.home-heading h2{font-size:clamp(32px,4vw,52px);letter-spacing:-.045em;line-height:1.08;margin:12px 0 15px}
+.home-heading p{max-width:660px;color:var(--muted);font-size:17px;line-height:1.65}
+.home-benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.home-benefit{padding:clamp(24px,3.2vw,44px);border-radius:22px;border:1px solid var(--line);min-width:0;background:#f9f7fd;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+.home-benefit h3{font-size:clamp(23px,2.6vw,32px);line-height:1.15;letter-spacing:-.035em}
+.home-benefit p{font-size:15px;line-height:1.65;color:var(--muted)}
+.home-benefit .text-link{margin-top:auto}
+.home-feature-large{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);align-items:center;gap:40px;background:linear-gradient(130deg,#f6f0ff,#f5f8ff)}
+.home-feature-large h3{margin-bottom:14px}
+.home-feature-copy .text-link{display:inline-flex;margin-top:18px}
+.home-calendar{background:white;border:1px solid #e4deee;border-radius:16px;padding:20px;box-shadow:0 18px 42px #30185513;min-width:0}
+.home-calendar-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;font-size:14px}
+.home-calendar-top span{font-size:11px;color:var(--muted)}
+.home-cal-grid{display:grid;grid-template-columns:35px repeat(5,minmax(0,1fr));gap:4px}
+.home-cal-grid b,.home-cal-grid small{font-size:11px;color:var(--muted);align-self:center;text-align:center}
+.home-cal-grid i{min-height:42px;border-radius:5px;background:#f8f7fb;font-size:10px;font-style:normal;display:grid;place-items:center;text-align:center;overflow-wrap:anywhere;line-height:1.2;padding:3px}
+.home-cal-grid .cal-purple{background:#eee4ff;color:#5727af;font-weight:700}
+.home-cal-grid .cal-green{background:#e3f7e9;color:#187346;font-weight:700}
+.home-cal-grid .cal-grey{background:#eae9ed;color:#625d69}
+.home-feature-payment{background:#f4fbf8}
+.home-feature-message{background:#f4f5fc}
+.home-feature-growth{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;background:#fbf8f2;gap:14px 60px}
+.home-feature-growth h3,.home-feature-growth p,.home-feature-growth .text-link{grid-column:1}
+.home-repeat{grid-column:2;grid-row:1/4}
+.home-receipt,.home-message,.home-repeat{margin:12px 0 6px;background:#fff;border:1px solid #dddde9;border-radius:14px;padding:22px;box-shadow:0 8px 24px #2514480a;width:100%;display:grid;gap:11px}
+.home-receipt>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.home-receipt>div span,.home-message>span,.home-repeat>span{font-size:12px;color:var(--muted)}
+.home-receipt>div strong,.home-repeat strong{font-size:clamp(20px,2.5vw,27px);letter-spacing:-.03em}
+.home-status{color:#137346;font-size:13px;font-weight:700;background:#e9f7ef;padding:8px 10px;border-radius:7px;justify-self:start}
+.home-receipt small,.home-message small,.home-repeat small{font-size:12px;color:var(--muted)}
+.home-message strong{font-size:22px;letter-spacing:-.03em}
+.home-message p{font-size:14px}
+.home-section-action{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:16px;margin-top:32px}
+.home-industry-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.home-industry-links a{border:1px solid var(--line);border-radius:14px;padding:20px;background:#fff;display:grid;gap:6px;transition:border-color .2s,transform .2s}
+.home-industry-links a strong{font-size:16px}
+.home-industry-links a span{font-size:13px;color:var(--muted)}
+.home-industry-links a:hover,.home-industry-links a:focus-visible{border-color:var(--purple);transform:translateY(-3px)}
+.home-shop .shop-gallery-stage{top:108px}
+.home-start{text-align:left}
+.home-start .steps-grid{margin-top:28px}
+.home-faq{border-top:1px solid var(--line)}
+.home-faq-list{display:grid;gap:9px;max-width:930px}
+.home-faq-list details{border:1px solid var(--line);border-radius:12px;padding:0 20px;background:#fff}
+.home-faq-list summary{cursor:pointer;font-size:16px;font-weight:700;padding:19px 30px 19px 0;position:relative;list-style:none}
+.home-faq-list summary::-webkit-details-marker{display:none}
+.home-faq-list summary::after{content:'+';position:absolute;right:0;font-size:23px;line-height:1.1;color:var(--purple)}
+.home-faq-list details[open] summary::after{content:'−'}
+.home-faq-list details p{color:var(--muted);padding:0 0 16px;max-width:760px;font-size:15px}
+.home-faq-list details .text-link{display:inline-block;margin-bottom:18px}
+.home-faq+.consultation-callout{margin-block:30px 70px}
+.home-benefits,.home-shop,.home-start,.home-industries,.home-faq,.plan-section,#live-preview{scroll-margin-top:96px}
+@keyframes home-appear{from{opacity:.55;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){.home-enter{animation:home-appear .55s cubic-bezier(.2,.7,.2,1) both}}
+@media(max-width:850px){.home-feature-large{grid-template-columns:1fr;gap:25px}.home-industry-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){
+ .home-heading{margin-bottom:25px}.home-heading p{font-size:16px}
+ .home-benefit-grid,.home-feature-growth{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+ .home-feature-growth h3,.home-feature-growth p,.home-feature-growth .text-link,.home-repeat{grid-column:auto;grid-row:auto}
+ .home-benefit{padding:22px}.home-calendar{padding:12px 6px}.home-cal-grid{grid-template-columns:25px repeat(5,minmax(0,1fr));gap:2px}.home-cal-grid b,.home-cal-grid small,.home-cal-grid i{font-size:9px}.home-cal-grid i{padding:1px}
+ .home-receipt,.home-message,.home-repeat{padding:16px}
+ .home-section-action{justify-content:flex-start;margin-top:24px}
+ .home-industry-links{grid-template-columns:1fr}
+ .home-faq-list details{padding-inline:16px}
+ .home-shop .shop-gallery-stage{position:static}
+}

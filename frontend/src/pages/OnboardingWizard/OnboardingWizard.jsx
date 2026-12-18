@@ -19,7 +19,6 @@ import { api } from '../../api';
 
 
 // PayPal plan config — read from Vite env so changes don't require code edits
-const PAYPAL_PLAN_ID   = import.meta.env.VITE_PAYPAL_PLAN_ID   || 'P-4EC410252Y479773KNHUVB4A';
 const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID || '';
 const MONTHLY_PRICE_USD = Number(import.meta.env.VITE_PAYPAL_MONTHLY_PRICE_USD || 31.67).toFixed(2);
 const TERMS_VERSION = '2026-05-05';
@@ -42,13 +41,18 @@ function StepDots({ current }) {
 
 // ── Step 0: Business Basics ──────────────────────────────────────────────────
 function PlanSummary({ professional }) {
+  const [available, setAvailable] = useState(null);
+  useEffect(() => {
+    if (!professional) return;
+    let live = true;
+    fetch("/api/v1/payments/paypal/signup-availability", { cache: "no-store" }).then(r => r.ok ? r.json() : Promise.reject()).then(r => { if (live) setAvailable(r.professional === true); }).catch(() => { if (live) setAvailable(false); });
+    return () => { live = false; };
+  }, [professional]);
   return <p className={s.planSummary} aria-live="polite">
-    <strong>Standard · 7 days free</strong>, then US${MONTHLY_PRICE_USD} per month. Cancel anytime.
-    {professional && <span>Professional preference saved for signup. Custom domains are coming soon.
-      Only Standard is included in this checkout. The US$24.99 monthly add-on will need separate
-      PayPal approval, bringing the total to US${(Number(MONTHLY_PRICE_USD) + 24.99).toFixed(2)} per month.
-      Domain registration and renewal are separate. <a href="/guides/domains" target="_blank" rel="noopener noreferrer">See setup details ↗</a>
-    </span>}
+    {professional ? <>
+      <strong>Professional · US$56.66/month</strong>
+      <span>One PayPal subscription covers your booking platform and one custom web address. Domain registration and renewal are separate. {available === false && "Professional checkout is being prepared. "} <a href="/guides/domains" target="_blank" rel="noopener noreferrer">See setup details ↗</a></span>
+    </> : <><strong>Standard · 7 days free</strong>, then US${MONTHLY_PRICE_USD} per month. Cancel anytime.</>}
   </p>;
 }
 
@@ -74,7 +78,7 @@ function StepBasics({ data, onChange, onNext }) {
 
   return (
     <>
-      <h1 className={s.wizard__title}>Start your free trial</h1>
+      <h1 className={s.wizard__title}>{data.professional ? "Start Professional" : "Start your free trial"}</h1>
       <fieldset className={s.planChoices}>
         <legend>Choose your plan</legend>
         {['Standard', 'Professional'].map(name => (
@@ -210,7 +214,7 @@ function StepPayPal({ data, onNext }) {
         admin_password:   data.password,
         admin_owner_name: data.ownerName,
         theme_id:         data.themeId || null,
-        plan_id:          'starter',
+        plan_id:          data.professional ? 'professional' : 'starter',
         custom_domain_interest: data.professional === true,
         terms_accepted:   Boolean(data.termsAccepted),
         terms_version:    TERMS_VERSION,
@@ -219,8 +223,8 @@ function StepPayPal({ data, onNext }) {
       localStorage.setItem('icss_signup_token', res.signup_token);
       localStorage.setItem('icss_signup_email', data.email);
       loadPayPalSDK(res.signup_token, {
-        planId: res.paypal_plan_id || PAYPAL_PLAN_ID,
-        clientId: res.paypal_client_id || PAYPAL_CLIENT_ID,
+        planId: res.paypal_plan_id,
+        clientId: res.paypal_client_id,
       });
     } catch (e) {
       setErr(e.message);
@@ -231,7 +235,8 @@ function StepPayPal({ data, onNext }) {
 
   const loadPayPalSDK = (token, config) => {
     const clientId = config?.clientId || PAYPAL_CLIENT_ID;
-    const planId = config?.planId || PAYPAL_PLAN_ID;
+    const planId = config?.planId;
+    if (!planId || !clientId) { setErr("This subscription is currently unavailable. Please try again later."); setLoading(false); setSignupToken(null); initiated.current = false; return; }
 
     // Reuse an already-loaded SDK instead of appending a second script tag
     const existing = document.getElementById('paypal-sdk-script');
@@ -284,11 +289,11 @@ function StepPayPal({ data, onNext }) {
 
   return (
     <>
-      <h1 className={s.wizard__title}>Start your free trial</h1>
+      <h1 className={s.wizard__title}>{data.professional ? "Start Professional" : "Start your free trial"}</h1>
       <PlanSummary professional={data.professional} />
       <div style={{ padding: '24px', textAlign: 'center', background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
         <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
-          ICSS Booking Management — Monthly Plan
+          ICSS Bookings — {data.professional ? "Professional" : "Standard"} Monthly Plan
         </p>
         {/* PayPal Smart Buttons mount here once SDK loads */}
         <div id={containerId} style={{ marginTop: 8 }} />
