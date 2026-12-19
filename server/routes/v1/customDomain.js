@@ -37,7 +37,7 @@ async function statusPayload(tenant) {
         pricing: {
             addonUsd: config.priceUsd, currency: config.currency, addonJmd: config.priceJmd,
             baseJmd: config.basePriceJmd, totalJmd: config.basePriceJmd + config.priceJmd,
-            disclosure: `PayPal charges US$${config.priceUsd.toFixed(2)} every month for the custom domain add-on, separately from your ICSS Bookings plan. The Jamaican-dollar amount on your bank statement depends on your bank's exchange rate and fees, so it can vary from about J$${config.priceJmd.toLocaleString('en-US')}. No trial, setup fee or other charge applies. Your domain registration and renewal are paid to your domain company, not to ICSS.`,
+            disclosure: `PayPal charges US$${config.priceUsd.toFixed(2)} every month for the custom domain add-on, separately from your ICSS Bookings plan. The Jamaican-dollar amount on your bank statement depends on your bank's exchange rate and fees, so it can vary from about J$${config.priceJmd.toLocaleString('en-US')}. No trial, setup fee or other charge applies. This fee covers connecting a domain you own, not buying it. Purchase and renew your domain directly with your registrar; ICSS does not sell or register domains.`,
         },
         graceDays: config.graceDays,
         supportEmail: config.supportEmail,

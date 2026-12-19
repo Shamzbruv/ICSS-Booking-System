@@ -20,6 +20,15 @@ test('public plans link to signup and distinguish new Professional subscriptions
     assert.ok(home.includes('<!-- PUBLIC_TENANT_LINKS -->'));
 });
 
+test('custom domain messaging explicitly separates connection from domain purchase', () => {
+    for (const file of ['public/index.html', 'public/guides/domains.html', 'public/faq.html', 'public/terms.html', 'frontend/src/pages/OnboardingWizard/OnboardingWizard.jsx', 'admin/custom-domain.html', 'admin/js/customDomain.js', 'server/routes/v1/customDomain.js']) {
+        const content = read(file);
+        assert.match(content, /registrar/i, file);
+        assert.match(content, /(?:buy|purchase|sell|supply|registration)/i, file);
+    }
+    assert.doesNotMatch(read('public/index.html'), /Domain registration and renewal sold separately/);
+});
+
 test('guides are linked, indexed and have one main heading', () => {
     for (const name of ['features', 'templates', 'shop', 'jamaica', 'domains']) {
         const route = '/guides/' + name;

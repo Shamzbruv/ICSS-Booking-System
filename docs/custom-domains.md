@@ -5,8 +5,8 @@ Do not set `CUSTOM_DOMAINS_ENABLED=true` in production until the acceptance chec
 
 ## What it does
 
-A business on an active ICSS plan can pay a separate monthly PayPal add-on and show its ICSS website on one
-subdomain it already owns (for example `www.theirbusiness.com` or `book.theirbusiness.com`).
+A Professional subscriber, or an existing Standard subscriber with the separate monthly PayPal add-on, can show its ICSS website on one
+subdomain of a domain it already owns (for example `www.theirbusiness.com` or `book.theirbusiness.com`). The plan covers connection, not the domain purchase. Customers without a domain must purchase one directly from their preferred registrar in their own account.
 
 - Root domains (`theirbusiness.com`) are refused with a message suggesting `www.` or `book.`.
 - The business keeps owning the domain. ICSS never buys, transfers or renews domains and never touches nameservers or email (MX/SPF/DKIM/DMARC) records.

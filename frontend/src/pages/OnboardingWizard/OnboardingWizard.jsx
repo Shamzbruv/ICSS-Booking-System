@@ -51,7 +51,7 @@ function PlanSummary({ professional }) {
   return <p className={s.planSummary} aria-live="polite">
     {professional ? <>
       <strong>Professional · US$56.66/month</strong>
-      <span>One PayPal subscription covers your booking platform and one custom web address. Domain registration and renewal are separate. {available === false && "Professional checkout is being prepared. "} <a href="/guides/domains" target="_blank" rel="noopener noreferrer">See setup details ↗</a></span>
+      <span>One PayPal subscription covers your booking platform and connection of one domain you own. No domain is supplied by ICSS. If you do not have one, buy and renew it directly with a registrar such as <a href="https://www.namecheap.com/domains/" target="_blank" rel="noopener noreferrer">Namecheap</a>. {available === false && "Professional checkout is being prepared. "} <a href="/guides/domains" target="_blank" rel="noopener noreferrer">See setup details ↗</a></span>
     </> : <><strong>Standard · 7 days free</strong>, then US${MONTHLY_PRICE_USD} per month. Cancel anytime.</>}
   </p>;
 }

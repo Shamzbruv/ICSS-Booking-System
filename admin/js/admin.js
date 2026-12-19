@@ -738,7 +738,7 @@ async function ensureCustomDomainEntry() {
         const text = document.createElement('span');
         const strong = document.createElement('strong');
         strong.textContent = 'Use your own web address';
-        text.append(strong, document.createElement('br'), 'Show your website on www.yourbusiness.com — manage your custom domain.');
+        text.append(strong, document.createElement('br'), 'Connect a domain you own — manage your custom domain.');
         const arrow = document.createElement('span');
         arrow.textContent = '→';
         card.append(text, arrow);
