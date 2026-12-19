@@ -90,13 +90,13 @@
         const bundled = d.includedInProfessional === true;
         el('cdBaseLabel').textContent = bundled ? 'Professional subscription' : 'ICSS Bookings plan';
         el('cdAddonLabel').textContent = bundled ? 'Custom domain' : 'Custom domain add-on';
-        el('cdPriceNote').textContent = bundled ? 'One custom address included in your Professional subscription.' : 'One custom address included. Billed by PayPal separately from your plan, with its own monthly date.';
+        el('cdPriceNote').textContent = bundled ? 'Connection of one domain you own included in your Professional subscription. Domain purchase and renewal are not included.' : 'Connection of one domain you own. Billed by PayPal separately from your plan, with its own monthly date. Domain purchase and renewal are not included.';
         el('cdPaymentStepLabel').textContent = bundled ? 'Included in Professional' : 'Pay with PayPal';
         if (bundled) {
             el('cdBasePrice').textContent = 'US$56.66/mo';
             el('cdAddonPrice').textContent = 'Included';
             el('cdAddonJmd').textContent = 'No additional payment';
-            el('cdDisclosure').textContent = 'Your Professional subscription includes a custom domain. Registration and renewal are paid to your domain provider.';
+            el('cdDisclosure').textContent = 'Your Professional subscription includes connecting a domain you own. ICSS does not supply domains; buy and renew yours directly with your registrar.';
         }
 
         const addon = d.addon;

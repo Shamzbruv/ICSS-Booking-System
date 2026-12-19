@@ -65,7 +65,7 @@
 <header class="page-header">
   <div>
     <h1 class="page-title">Custom domain</h1>
-    <p class="page-subtitle">Show your ICSS Bookings website on your own address, like www.yourbusiness.com.</p>
+    <p class="page-subtitle">Connect an address on a domain you own, like www.yourbusiness.com, to your ICSS Bookings website.</p>
   </div>
 </header>
 
@@ -86,7 +86,7 @@
       <p>Customers type your address and see your ICSS Bookings website, with a secure padlock (https). Bookings, your shop and everything else stay exactly the same.</p>
       <ul class="cd-points">
         <li>Your ICSS link (<a id="cdIcssLink" href="#" target="_blank" rel="noopener"></a>) keeps working.</li>
-        <li>You keep owning your domain and keep paying your domain company for it. ICSS never buys or renews it for you.</li>
+        <li>You must own the domain and keep paying its registrar directly. ICSS does not sell, buy, register or renew domains.</li>
         <li>We only ask you to add or change the records shown here. Leave your email (MX), SPF/DKIM and other records alone.</li>
       </ul>
     </div>
@@ -95,7 +95,7 @@
       <div class="cd-price-line"><span><span id="cdAddonLabel">Custom domain add-on</span></span><strong id="cdAddonPrice">+ US$24.99/mo</strong></div>
       <div class="cd-price-line cd-price-approx"><span></span><span id="cdAddonJmd">about J$4,000</span></div>
       <div class="cd-price-line cd-price-total"><span>About</span><strong id="cdTotalPrice">J$9,000/mo</strong></div>
-      <p class="cd-small" id="cdPriceNote">One custom address included. Billed by PayPal separately from your plan, with its own monthly date.</p>
+      <p class="cd-small" id="cdPriceNote">Connection of one domain you own. Billed by PayPal separately from your plan, with its own monthly date. Domain purchase and renewal are not included.</p>
     </div>
   </section>
 
@@ -110,6 +110,7 @@
   <!-- Step 1: choose -->
   <section class="card cd-card" id="cdStepChoose" hidden>
     <h2>1. Which address do you want to use?</h2>
+    <p>Already own a domain? Enter an address on it below. If not, <a href="https://www.namecheap.com/domains/" target="_blank" rel="noopener noreferrer">purchase a domain from Namecheap</a> or your preferred registrar first. Your ICSS link works without a custom domain.</p>
     <fieldset class="cd-choice">
       <legend class="cd-small">Pick what fits you best</legend>
       <label class="cd-option"><input type="radio" name="cdUse" value="www" checked>
@@ -132,7 +133,7 @@
     <div class="cd-summary" id="cdPaySummary"></div>
     <p class="cd-disclosure" id="cdDisclosure"></p>
     <label class="cd-check"><input type="checkbox" id="cdAcceptTerms">
-      <span>I understand PayPal will charge <strong id="cdAcceptAmount">US$25.34</strong> every month for the custom domain, separately from my ICSS Bookings plan, until I cancel. I've read the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
+      <span>I understand PayPal will charge <strong id="cdAcceptAmount">US$25.34</strong> every month to connect my own domain, separately from my ICSS Bookings plan, until I cancel. I've read the <a href="/terms" target="_blank" rel="noopener">terms</a>.</span></label>
     <div class="cd-actions">
       <button class="btn btn-primary" type="button" id="cdPayBtn" disabled>Continue to PayPal</button>
       <button class="btn btn-secondary" type="button" id="cdChangeAddressBtn">Change address</button>
