@@ -156,10 +156,12 @@ export default function CustomDomains() {
   const isOwner = platformUser?.role === 'platform_owner';
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => request().then(setData).catch(e => setMessage(e.message)), []);
+  const load = useCallback(() => request(search ? '?' + new URLSearchParams({ search }).toString() : '').then(setData).catch(e => setMessage(e.message)), [search]);
   useEffect(() => { load(); }, [load]);
 
   const runMaintenance = async () => {
@@ -207,6 +209,12 @@ export default function CustomDomains() {
             </>
           ) : (
             <div className={s.tableWrap}>
+              <form onSubmit={e => { e.preventDefault(); setSearch(searchInput.trim()); }} style={{ display: 'flex', gap: 8, padding: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                <input aria-label="Search businesses" placeholder="Search business name or handle" style={{ ...input, width: 280, maxWidth: '100%' }} value={searchInput} onChange={e => setSearchInput(e.target.value)} />
+                <button type="submit" className={s.btnGhost}>Search</button>
+                <button type="button" className={s.btnGhost} onClick={() => { setSearchInput(''); setSearch(''); }}>Clear</button>
+              </form>
+              <p style={{ padding: '0 12px', color: 'var(--pc-muted)' }}>Select an active business to grant complimentary access or manage an existing custom domain.</p>
               <table className={s.table}>
                 <thead><tr><th>Business</th><th>Domain</th><th>Domain status</th><th>Add-on</th><th>Paid through</th><th /></tr></thead>
                 <tbody>
@@ -222,7 +230,7 @@ export default function CustomDomains() {
                   ))}
                 </tbody>
               </table>
-              {!data.tenants.length && <p style={{ padding: 16 }}>No business has bought the add-on or connected a domain yet.</p>}
+              {!data.tenants.length && <p style={{ padding: 16 }}>No matching businesses found.</p>}
             </div>
           )}
         </>
