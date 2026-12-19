@@ -528,6 +528,8 @@ test('platform console routes exist, require a reason and never expose checkout 
         assert.match(source, new RegExp(`'/tenants/:tenantId/${action}', ownerOnly, loadTenant, requireReason`), action);
     }
     assert.doesNotMatch(source, /approve_url|checkout_reference/);
+    assert.match(source, /OR t\.active = true/, 'active businesses without an add-on must be available for owner complimentary grants');
+    assert.match(source, /t\.name ILIKE \$2 OR t\.slug ILIKE \$2/, 'tenant search uses a bound parameter');
     const view = billing.publicAddon({ status: 'active', checkout_reference: 'secret-ref', approve_url: 'https://paypal.com/x', paid_through: new Date(Date.now() + DAY) }, { forOwner: true });
     assert.equal(JSON.stringify(view).includes('secret-ref'), false);
     assert.equal(JSON.stringify(view).includes('paypal.com/x'), false);

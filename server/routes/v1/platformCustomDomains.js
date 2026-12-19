@@ -73,6 +73,7 @@ async function detail(tenantId) {
 router.get('/', async (req, res) => {
     try {
         const config = getCustomDomainConfig();
+        const search = String(req.query.search || '').trim().slice(0, 100);
         const [list, counts] = await Promise.all([
             db.query(`
                 SELECT t.id AS tenant_id, t.name AS tenant_name, t.slug, t.subscription_status,
@@ -85,9 +86,10 @@ router.get('/', async (req, res) => {
                                      ORDER BY x.created_at DESC LIMIT 1) a ON TRUE
                   LEFT JOIN LATERAL (SELECT * FROM tenant_domains y WHERE y.tenant_id=t.id AND y.status <> 'released'
                                      ORDER BY y.created_at DESC LIMIT 1) d ON TRUE
-                 WHERE a.id IS NOT NULL OR d.id IS NOT NULL
-                 ORDER BY COALESCE(a.needs_review, false) DESC, COALESCE(d.updated_at, a.updated_at) DESC NULLS LAST
-                 LIMIT 200`),
+                 WHERE (a.id IS NOT NULL OR d.id IS NOT NULL OR t.active = true)
+                   AND ($1 = '' OR t.name ILIKE $2 OR t.slug ILIKE $2)
+                 ORDER BY COALESCE(a.needs_review, false) DESC, COALESCE(d.updated_at, a.updated_at) DESC NULLS LAST, t.name, t.id
+                 LIMIT 200`, [search, `%${search}%`]),
             db.query(`
                 SELECT
                   (SELECT COUNT(*) FROM tenant_domains WHERE status='active' AND suspended_by_platform=false)::int AS live,
