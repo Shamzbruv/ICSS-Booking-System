@@ -1,0 +1,17 @@
+.section { display: grid; gap: 18px; margin: 22px 0; padding: 20px; border: 1px solid currentColor; border-radius: 14px; }
+.head h3 { margin: 0 0 6px; font-size: 1.13rem; }
+.head p,.privacy { margin: 0; font-size: .87rem; line-height: 1.45; opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.question > label,.question legend { font-weight: 650; font-size: .92rem; overflow-wrap: anywhere; }
+.question legend { margin-bottom: 8px; }
+.question small { font-size: .8rem; opacity: .8; overflow-wrap: anywhere; }
+.question input:not([type=radio]):not([type=checkbox]),.question textarea { box-sizing: border-box; min-width: 0; width: 100%; padding: 10px 12px; background: transparent; color: inherit; font: inherit; border: 1px solid currentColor; border-radius: 8px; }
+.question input[type=file] { max-width: 100%; margin: 6px 0; font-size: .84rem; }
+.choices { display: grid; gap: 7px; }
+.choice { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid currentColor; border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.choice input { width: 17px; height: 17px; flex: 0 0 auto; }
+.files { list-style: none; padding: 0; display: grid; gap: 6px; }
+.files li { display: flex; justify-content: space-between; gap: 8px; align-items: center; overflow-wrap: anywhere; font-size: .85rem; }
+.files button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 5px; padding: 5px 9px; cursor: pointer; }
+.error { color: #c2410c; font-size: .85rem; }
+@media(max-width:480px){.section { padding: 14px; }}
