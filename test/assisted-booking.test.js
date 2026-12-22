@@ -36,6 +36,9 @@ async function fakeQuery(sql, values = []) {
     }
     if (sql.includes('FROM booking_invoices')) return { rows: state.invoices.filter(i => i.booking_id === values[0] && i.tenant_id === values[1]) };
     if (sql.includes('INSERT INTO booking_invoices')) { const invoice = { id: '1', tenant_id: values[0], booking_id: values[1], snapshot: JSON.parse(values[2]), created_at: new Date() }; state.invoices.push(invoice); return { rows: [invoice] }; }
+    if (sql.includes('FROM booking_intake_forms')) return { rows: state.intakeForm?.enabled ? [{ definition:state.intakeForm }] : [] };
+    if (sql.includes('INSERT INTO booking_intake_submissions')) { state.intakeSubmission = { booking_id:values[0],tenant_id:values[1],submission:JSON.parse(values[2]) }; return { rows:[] }; }
+    if (sql.includes('FROM booking_intake_submissions')) return { rows: state.intakeSubmission?.tenant_id === values[0] && state.intakeSubmission?.booking_id === values[1] ? [state.intakeSubmission] : [] };
     if (sql.includes('FROM services')) return { rows: values[0] === serviceId ? [state.service] : [] };
     if (sql.includes('FROM unavailable_slots')) return { rows: state.blocks };
     if (sql.includes('FROM tenants')) return { rows: [{ id: tenantId }] };
@@ -78,6 +81,7 @@ const app = express(); app.use(express.json());
 app.use((req, res, next) => { req.tenant = { id: tenantId, slug: 'mine', branding: { timezone: 'America/Jamaica' }, default_payment_mode: 'none', manual_payment_enabled: true, business_hours: state.hours }; next(); });
 app.use('/bookings', require('../server/routes/v1/bookings'));
 app.use('/availability', require('../server/routes/v1/availability'));
+app.use('/intake', require('../server/routes/v1/bookingIntake'));
 let server, base;
 test.before(async () => { server = http.createServer(app); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => new Promise(resolve => server.close(resolve)));
@@ -309,4 +313,27 @@ test('after-hours payment approvals settle pending payments without rewriting hi
         assert.equal(state.records[0].status, 'confirmed');
         assert.deepEqual(state.syncs, ['confirmed']);
     }
+});
+
+test('public booking requires current intake, records answers privately, and staff-only history reads them', async () => {
+    const { normalizeDefinition } = require('../server/services/bookingIntake');
+    const questionId = '55555555-5555-4555-8555-555555555555';
+    state.intakeForm = normalizeDefinition({ title:'Repair details',enabled:true,fields:[{id:questionId,label:'What broke?',type:'short',required:true}] });
+    const body = {...payload(),email:'intake@example.test'};
+    assert.equal((await post(body,null,'/bookings')).status,409);
+    assert.equal((await post({...body,intake:{version:state.intakeForm.version,answers:{}}},null,'/bookings')).status,400);
+    assert.equal(state.records.length,0);
+    const accepted = await post({...body,intake:{version:state.intakeForm.version,answers:{[questionId]:'Damaged door'}}},null,'/bookings');
+    assert.equal(accepted.status,201);
+    assert.equal(JSON.stringify(accepted.data).includes('Damaged door'),false);
+    assert.equal(state.intakeSubmission.submission.answers[0].value,'Damaged door');
+    const url = base + '/intake/submissions/' + bookingId;
+    assert.equal((await fetch(url)).status,401);
+    for (const claims of [{role:'customer'},{tenant_id:serviceId}]) {
+        assert.equal((await fetch(url,{headers:{Authorization:'Bearer '+token(claims)}})).status,403);
+    }
+    const result = await fetch(url,{headers:{Authorization:'Bearer '+token()}});
+    assert.equal(result.status,200);
+    assert.equal((await result.json()).intake.submission.answers[0].value,'Damaged door');
+    assert.equal((await post(payload())).status,201,'phone booking may defer intake');
 });
