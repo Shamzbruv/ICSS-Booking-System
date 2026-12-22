@@ -778,6 +778,7 @@ async function runMigrations(client) {
         ON CONFLICT (name) DO NOTHING
     `);
     await seedCareerStarters(client);
+    await require('./bookingIntake').migrateBookingIntake(client);
     await migrateNewsletter(client);
     await migrateServiceFollowups(client);
     await migratePatientWorkspace(client);
