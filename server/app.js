@@ -172,6 +172,7 @@ app.use('/api/v1/newsletter', newsletter.adminRouter);
 app.use('/api/v1/announcements', require('./routes/v1/announcements').tenantRouter);
 app.use('/api/v1/patients', (req,res,next) => require('./routes/v1/patients')(req,res,next));
 app.use('/api/v1/clients', require('./routes/v1/clients'));
+app.use('/api/v1/booking-intake', require('./routes/v1/bookingIntake'));
 app.use('/api/v1/reviews', require('./routes/v1/reviews'));
 app.use('/api/v1/consultations', consultations.publicRouter);
 app.use('/api/v1/platform/consultations', consultations.staffRouter);

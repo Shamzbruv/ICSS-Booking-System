@@ -648,7 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const nav = document.querySelector('.sidebar-nav');
     if (nav && getToken() && ['tenant_admin', 'staff'].includes(getUser()?.role)) {
         const entries = [['clients.html', 'Clients'], ['invoices.html', 'Invoices']];
-        if (getUser()?.role === 'tenant_admin') entries.push(['newsletter.html', 'Newsletter']);
+        if (getUser()?.role === 'tenant_admin') entries.push(['booking-forms.html', 'Booking Forms'], ['newsletter.html', 'Newsletter']);
         if (canOpenPatients()) entries.push(['patients.html', 'Patients']);
         for (const [href, label] of entries) {
             if (nav.querySelector(`[href="${href}"]`)) continue;
@@ -748,7 +748,7 @@ async function ensureCustomDomainEntry() {
 
 // One visual language across every existing admin navigation entry.
 function polishAdminNavigation() {
-    const icons = { 'index.html': 'dashboard', 'bookings.html': 'calendar', 'clients.html': 'users', 'patients.html': 'users', 'newsletter.html': 'users', 'availability.html': 'calendar', 'settings.html': 'settings', 'customize.html': 'layout', 'services.html': 'box', 'tenants.html': 'building', 'contracts.html': 'pen', 'invoices.html': 'receipt', 'shop.html': 'bag', 'custom-domain.html': 'globe' };
+    const icons = { 'index.html': 'dashboard', 'bookings.html': 'calendar', 'clients.html': 'users', 'patients.html': 'users', 'newsletter.html': 'users', 'availability.html': 'calendar', 'settings.html': 'settings', 'customize.html': 'layout', 'services.html': 'box', 'booking-forms.html': 'pen', 'tenants.html': 'building', 'contracts.html': 'pen', 'invoices.html': 'receipt', 'shop.html': 'bag', 'custom-domain.html': 'globe' };
     document.querySelectorAll('.sidebar-nav .nav-item').forEach(item => {
         const key = (item.getAttribute('href') || '').split('?')[0].split('/').pop();
         const icon = icons[key] || (item.id === 'helpNavBtn' ? 'help' : null);

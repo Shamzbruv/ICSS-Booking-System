@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/css/mobile-navigation.css">
     <link rel="stylesheet" href="/css/page-help.css">
     <link rel="stylesheet" href="css/clients.css">
+    <link rel="stylesheet" href="css/client-intake.css">
     <link rel="manifest" href="/admin/manifest.webmanifest">
     <meta name="theme-color" content="#7e22ce">
     <link rel="apple-touch-icon" href="/admin/icons/apple-touch-icon-v2.png">
@@ -135,6 +136,10 @@
             </section>
         </div>
     </section>
+<dialog id="clientIntakeDialog" class="client-intake-dialog" aria-labelledby="clientIntakeTitle">
+    <div class="client-intake-heading"><h2 id="clientIntakeTitle">Booking questionnaire</h2><button id="clientIntakeClose" class="btn btn-secondary btn-sm" type="button">Close</button></div>
+    <div id="clientIntakeBody" aria-live="polite"></div>
+</dialog>
 </main>
 <script src="/js/mobile-navigation.js"></script>
 <script src="/js/page-help.js"></script>

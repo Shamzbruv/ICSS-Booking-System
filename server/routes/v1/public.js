@@ -95,13 +95,20 @@ router.get('/services', async (req, res) => {
     try {
         const result = await query(
             `SELECT id, name, description, image_url, duration_minutes, buffer_time_minutes, price, currency,
-                    payment_mode, payment_requirement_type, deposit_type, deposit_amount
+                    payment_mode, payment_requirement_type, deposit_type, deposit_amount,
+                    (SELECT f.definition FROM booking_intake_forms f
+                     WHERE f.tenant_id=services.tenant_id AND f.scope IN ('all',services.id::text)
+                     ORDER BY CASE WHEN f.scope=services.id::text THEN 0 ELSE 1 END LIMIT 1) AS intake_form
              FROM services
              WHERE tenant_id = $1 AND active = true
              ORDER BY name ASC`,
             [req.tenant.id]
         );
-        res.json({ services: result.rows.map(normalizeDepositConfig) });
+        res.json({ services: result.rows.map(row => {
+            const service = normalizeDepositConfig(row);
+            service.intake_form = row.intake_form?.enabled ? row.intake_form : null;
+            return service;
+        }) });
     } catch (err) {
         res.status(500).json({ error: 'Failed to fetch services.' });
     }

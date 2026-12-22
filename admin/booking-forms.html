@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>ICSS Admin — Booking Forms</title>
+    <link rel="icon" type="image/png" href="./favicon.png">
+    <link rel="stylesheet" href="/css/global-theme.css">
+    <link rel="stylesheet" href="css/admin.css">
+    <link rel="stylesheet" href="/css/mobile-navigation.css">
+    <link rel="stylesheet" href="/css/page-help.css">
+    <link rel="stylesheet" href="css/booking-intake.css">
+    <link rel="manifest" href="/admin/manifest.webmanifest">
+    <meta name="theme-color" content="#7e22ce">
+    <link rel="apple-touch-icon" href="/admin/icons/apple-touch-icon-v2.png">
+    <script src="/admin/js/pwa.js" defer></script>
+</head>
+<body>
+<button class="hamburger" id="hamburgerBtn" aria-label="Open menu"><span></span><span></span><span></span></button>
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+        <img class="client-admin-logo" src="./favicon.png" width="36" height="36" alt="">
+        <div class="brand-text">
+            <span class="brand-name" id="tenantName">Booking System</span>
+            <span class="brand-plan" id="tenantPlan"></span>
+        </div>
+    </div>
+    <nav class="sidebar-nav" aria-label="Dashboard navigation">
+        <a href="index.html" class="nav-item"><span class="nav-icon"></span> Dashboard</a>
+        <a href="bookings.html" class="nav-item"><span class="nav-icon"></span> Bookings</a>
+        <a href="availability.html" class="nav-item"><span class="nav-icon"></span> Availability</a>
+        <a href="settings.html" class="nav-item"><span class="nav-icon"></span> Settings</a>
+        <a href="customize.html" class="nav-item"><span class="nav-icon"></span> Website Builder</a>
+        <a href="services.html" class="nav-item"><span class="nav-icon"></span> Services</a>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar" id="userAvatar">?</div>
+            <div><div class="user-name" id="userName">—</div><div class="user-role" id="userRole">—</div></div>
+        </div>
+        <button class="logout-btn" type="button">Sign Out</button>
+    </div>
+</aside>
+
+<main class="main-content intake-page">
+    <header class="page-header"><div>
+        <h1 class="page-title">Booking Forms</h1>
+        <p class="page-subtitle">Ask the right questions before every appointment.</p>
+    </div><a href="services.html" class="btn btn-secondary">Manage services</a></header>
+    <p id="intakeStatus" class="intake-status" role="status">Loading your forms…</p>
+    <div id="intakeWorkspace" hidden>
+        <section class="intake-card intake-settings">
+            <div><h2>Where should this form appear?</h2><p>Choose all services or customize the questions for one service.</p></div>
+            <label>Apply to <select id="intakeScope"></select></label>
+            <label>Copy questions from <select id="intakeCopy"><option value="">Choose a saved form</option></select></label>
+            <button id="inheritForm" class="btn btn-secondary" type="button" hidden>Use default form instead</button>
+            <p id="intakeScopeHint" class="intake-hint"></p>
+        </section>
+        <div class="intake-grid">
+            <section class="intake-card intake-editor">
+                <div class="intake-heading"><div><h2>Build your form</h2><p>Changes are not live until you publish.</p></div><span id="intakeState" class="intake-pill"></span></div>
+                <label>Form title <input id="intakeTitle" maxlength="100" placeholder="e.g. Tell us about your appointment"></label>
+                <label>Instructions <textarea id="intakeDescription" maxlength="500" rows="2" placeholder="Optional instructions for your customers"></textarea></label>
+                <div class="intake-starters"><span>Quick start</span><button class="btn btn-secondary btn-sm" id="starterRepair" type="button">Repair request</button><button class="btn btn-secondary btn-sm" id="starterConsult" type="button">Consultation</button><button class="btn btn-secondary btn-sm" id="starterEvent" type="button">Event enquiry</button></div>
+                <div id="intakeFields"></div>
+                <button id="addQuestion" type="button" class="btn btn-secondary intake-add">+ Add question</button>
+                <div class="intake-actions"><button id="publishForm" type="button" class="btn btn-primary">Publish form</button><button id="disableForm" type="button" class="btn btn-secondary">Save disabled</button></div>
+                <p class="intake-hint">Submitted responses remain on the original booking even if the form changes. Use the minimum information needed; do not request passwords, card details, identity documents or medical records.</p>
+            </section>
+            <aside class="intake-card intake-preview"><h2>Customer preview</h2><p>Shown after contact details on the booking page.</p><div id="intakePreview" class="intake-preview-body"></div><p class="intake-hint">Responses and private photos can be opened from Clients → Booking history.</p></aside>
+        </div>
+    </div>
+</main>
+<script src="/js/mobile-navigation.js"></script>
+<script src="/js/page-help.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/notifications.js" defer></script>
+<script src="js/booking-intake.js" defer></script>
+</body>
+</html>

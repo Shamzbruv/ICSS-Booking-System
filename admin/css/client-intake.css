@@ -1,0 +1,10 @@
+.client-intake-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.client-intake-dialog { box-sizing:border-box; width:min(620px,calc(100% - 28px)); max-height:85vh; margin:auto; padding:24px; border-radius:16px; background:var(--surface); color:var(--text); border:1px solid var(--border); overflow:auto; }
+.client-intake-dialog::backdrop { background:#0f172a99; }
+.client-intake-heading { display:flex; gap:10px; align-items:start; justify-content:space-between; }
+.client-intake-heading h2 { margin:0 0 12px; font-size:1.25rem; overflow-wrap:anywhere; }
+.client-intake-answers { display:grid; gap:10px; margin-top:18px; }
+.client-intake-answers > div { padding:12px; border:1px solid var(--border); border-radius:8px; min-width:0; }
+.client-intake-answers dt { color:var(--text-dim); font-weight:600; margin-bottom:6px; overflow-wrap:anywhere; }
+.client-intake-answers dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.client-intake-answers button { margin:3px; max-width:100%; white-space:normal; }
