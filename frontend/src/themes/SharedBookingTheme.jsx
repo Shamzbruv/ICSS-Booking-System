@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './SharedBookingTheme.module.css';
 import { api } from '../api';
+import BookingIntake, { prepareIntake } from './BookingIntake';
 
 function buildCalendarWindow(date, time, durationMinutes = 60) {
   const [h, m] = time.split(':').map(Number);
@@ -434,6 +435,15 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
 
   const pickInitialService = () => services.find((service) => service.id === tenant.preselectServiceId) || services[0] || null;
   const [selectedService, setSelectedService] = useState(pickInitialService);
+  const intakeForm = !theme.privacyNotice && !isDemo ? selectedService?.intake_form : null;
+  const intakeKey = selectedService?.id + ':' + intakeForm?.version;
+  const [intakeDraft, setIntakeDraft] = useState({ key: '', answers: {} });
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const intakeAnswers = intakeDraft.key === intakeKey ? intakeDraft.answers : {};
+  const updateIntake = (id, value) => setIntakeDraft(previous => ({
+    key: intakeKey, answers: { ...(previous.key === intakeKey ? previous.answers : {}), [id]: value }
+  }));
   const [selectedDate, setSelectedDate] = useState(() => getDateInputValue(tenant.branding?.timezone || 'America/Jamaica'));
   const [selectedTime, setSelectedTime] = useState(null);
   const [isAfterHoursRequest, setIsAfterHoursRequest] = useState(false);
@@ -609,6 +619,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
 
   const handleBooking = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!selectedService) {
       showNotice(theme.emptyServicesText || 'No services are currently available.');
       return;
@@ -632,6 +643,9 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
       return;
     }
 
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
     let receiptBase64 = null;
     if (receiptImage) {
       receiptBase64 = await readFileAsDataUrl(receiptImage);
@@ -654,9 +668,10 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
           addonItems: selectedAddonItems
         });
 
-    try {
+      const intake = await prepareIntake(intakeForm, intakeAnswers);
       const res = await api.publicCreateBooking(tenant.slug, {
         service_id: selectedService.id,
+        intake,
         date: selectedDate,
         time: selectedTime,
         name,
@@ -669,6 +684,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
         whatsapp_opt_in: tenant.whatsapp_available === true && whatsappOptIn,
         whatsapp_terms_version: whatsappOptIn ? tenant.whatsapp_terms_version : undefined
       });
+      setIntakeDraft({ key: '', answers: {} });
       setTermsAccepted(false);
       setWhatsappOptIn(false);
       const appointment = {
@@ -727,7 +743,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
       }
     } catch (err) {
       showNotice(err.message || 'Failed to complete booking.', theme.errorTitle || 'Unable to Complete Booking');
-    }
+    } finally { submittingRef.current = false; setSubmitting(false); }
   };
 
   const summaryRows = theme.summaryRows
@@ -965,6 +981,8 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                   </div>
                 ))}
 
+                {intakeForm && <BookingIntake key={intakeKey} form={intakeForm} answers={intakeAnswers} update={updateIntake} />}
+
                 {paymentDetails.calloutTitle && (
                   <div className={`${styles.paymentNotice} ${paymentDetails.hasConfigurationIssue ? styles.paymentNoticeError : ''}`}>
                     <strong>{paymentDetails.calloutTitle}</strong>
@@ -1059,8 +1077,8 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                     </span>
                   </label>
                 )}
-                <button type="submit" className={styles.primaryButton} disabled={!selectedService || paymentDetails.hasConfigurationIssue || !termsAccepted}>
-                  {isAfterHoursRequest ? 'Submit time request' : (theme.bookButtonLabel || paymentDetails.buttonLabel)}
+                <button type="submit" className={styles.primaryButton} disabled={submitting || !selectedService || paymentDetails.hasConfigurationIssue || !termsAccepted}>
+                  {submitting ? 'Submitting appointment…' : isAfterHoursRequest ? 'Submit time request' : (theme.bookButtonLabel || paymentDetails.buttonLabel)}
                 </button>
                 <div className={styles.footerNote}>
                   {theme.footerNote || 'Secure booking. Cancellation policy applies.'}
