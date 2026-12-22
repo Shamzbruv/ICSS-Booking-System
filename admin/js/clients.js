@@ -126,14 +126,72 @@
         el('profileContact').replaceChildren(...(items.length ? items : [node('span', null, 'No contact details')]));
     }
 
+    async function downloadIntakePhoto(bookingId, photo, button) {
+        button.disabled = true;
+        try {
+            const response = await fetch(`/api/v1/booking-intake/submissions/${encodeURIComponent(bookingId)}/photos/${encodeURIComponent(photo.id)}`, {
+                headers: { Authorization: 'Bearer ' + getToken(), 'X-Tenant-Slug': getTenantSlug() || '' }, cache: 'no-store'
+            });
+            if (!response.ok) throw new Error('Photo could not be downloaded.');
+            const url = URL.createObjectURL(await response.blob());
+            const link = node('a'); link.href = url; link.download = photo.filename;
+            document.body.append(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+        } catch (err) { showToast(err.message, 'error'); }
+        finally { button.disabled = false; }
+    }
+
+    async function openIntake(booking, trigger) {
+        const dialog = el('clientIntakeDialog');
+        const body = el('clientIntakeBody');
+        const title = el('clientIntakeTitle');
+        title.textContent = 'Booking questionnaire';
+        body.replaceChildren(node('p', null, 'Loading submitted answers…'));
+        dialog.showModal();
+        const requestId = Symbol();
+        dialog.intakeRequest = requestId;
+        dialog.addEventListener('close', () => trigger.focus(), { once: true });
+        try {
+            const data = await apiFetch(`/api/v1/booking-intake/submissions/${encodeURIComponent(booking.id)}`);
+            if (!dialog.open || dialog.intakeRequest !== requestId) return;
+            body.replaceChildren();
+            if (!data.intake) { body.append(node('p', null, 'No questionnaire was submitted for this appointment.')); return; }
+            const submission = data.intake.submission;
+            title.textContent = submission.title;
+            body.append(node('p', null, booking.service_name + ' · ' + dateTime(booking)));
+            const list = node('dl','client-intake-answers');
+            for (const answer of submission.answers) {
+                const block = node('div');
+                block.append(node('dt',null,answer.label));
+                const value = node('dd');
+                if (answer.value == null) value.textContent = 'Not answered';
+                else if (answer.type === 'photos') {
+                    for (const photo of answer.value) {
+                        const download = node('button','btn btn-secondary btn-sm',photo.filename);
+                        download.type = 'button';
+                        download.addEventListener('click',()=>downloadIntakePhoto(booking.id,photo,download));
+                        value.append(download);
+                    }
+                } else value.textContent = Array.isArray(answer.value) ? answer.value.join(', ') : String(answer.value);
+                block.append(value);list.append(block);
+            }
+            body.append(list);
+        } catch (err) { if(dialog.open && dialog.intakeRequest===requestId) body.replaceChildren(node('p',null,err.message)); }
+    }
+
     function appointmentRow(booking) {
         const row = node('li', 'client-row client-history-row');
         const status = node('div');
         const badge = node('span', 'client-status', statusLabels[booking.status] || 'Unspecified');
         badge.dataset.state = booking.status;
         status.append(badge);
+        const actions = node('div','client-intake-actions');
+        const intake = node('button','btn btn-secondary btn-sm','Form & photos');
+        intake.type = 'button';
+        intake.addEventListener('click',()=>openIntake(booking,intake));
+        actions.append(bookingLink(booking.id),intake);
         row.append(metric(booking.service_name || 'Service unavailable', dateTime(booking)), status,
-            node('small', null, booking.booking_source === 'phone' ? 'Phone booking' : 'Online booking'), bookingLink(booking.id));
+            node('small', null, booking.booking_source === 'phone' ? 'Phone booking' : 'Online booking'), actions);
         return row;
     }
 
@@ -193,6 +251,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         if (!requireAuth()) return;
         populateUserUI();
+        el('clientIntakeClose').addEventListener('click',()=>el('clientIntakeDialog').close());
         const applyFilters = () => { clearTimeout(searchTimer); directoryPage = 1; loadDirectory(); };
         el('clientFilters').addEventListener('submit', event => { event.preventDefault(); applyFilters(); });
         el('clientSearch').addEventListener('input', () => {
