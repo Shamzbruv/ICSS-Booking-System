@@ -6,6 +6,7 @@
 const express = require('express');
 const { themeKeyForName } = require('../../services/siteConfig');
 const router  = express.Router();
+const { formForService, validateAnswers, saveSubmission } = require('../../services/bookingIntake');
 const { query, transaction }    = require('../../db/connection');
 const { authenticate, requireRole, requireTenantOwnership } = require('../../middleware/auth');
 const { enforceBookingLimit }   = require('../../services/subscription');
@@ -216,6 +217,16 @@ async function createBooking(req, res) {
             }
             const service = normalizeDepositConfig(svcRes.rows[0]);
 
+            // The current published questionnaire is authoritative; old pages cannot bypass required questions.
+            const intakeForm = await formForService(client.query.bind(client), tenantId, service_id);
+            let validatedIntake = null;
+            if (intakeForm || req.body.intake != null) {
+                const { rows: [theme] } = await client.query(
+                    'SELECT th.name FROM tenants t JOIN themes th ON th.id=t.theme_id WHERE t.id=$1', [tenantId]);
+                const restricted = themeKeyForName(theme?.name) === 'health';
+                validatedIntake = validateAnswers(restricted ? null : intakeForm, req.body.intake, assisted);
+            }
+
             // 2. Determine Payment Mode & Timeouts
             const paymentRequirement = service.payment_requirement_type || 'none';
             let paymentMode = service.payment_mode;
@@ -315,6 +326,7 @@ async function createBooking(req, res) {
                 [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? Number(tenant.after_hours_fee || 0) : 0, Number(service.price || 0), service.currency || 'JMD', whatsappStatus === 'pending', whatsappStatus, BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online', acceptedWhatsAppVersion]
             );
             const booking = bookingRes.rows[0];
+            await saveSubmission(client, tenantId, booking.id, validatedIntake);
             if (assisted) await client.query(
                 `INSERT INTO audit_log (tenant_id,user_id,actor_user_id,action,entity,entity_id,metadata) VALUES ($1,$2,$2,'assisted_booking_created','booking',$3,$4)`,
                 [tenantId, req.user.id, booking.id, JSON.stringify({ source: 'phone', verbalConsent: true, paymentHandling: req.body.payment_handling || 'normal' })]
