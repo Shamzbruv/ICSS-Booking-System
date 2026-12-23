@@ -6,6 +6,7 @@
 
 const { query, transaction } = require('../db/connection');
 const { normalizeInternalSignupPlanId, isConfiguredTrialPlan } = require('./paypalConfig');
+const { applyReservationForSignup } = require('./customSites');
 const RESERVED_SLUGS = new Set([
     'admin', 'api', 'login', 'signup', 'dashboard', 'settings', 'www', 'app',
     'auth', 'billing', 'support', 'help', 'docs', 'blog', 'static', 'assets',
@@ -111,6 +112,17 @@ async function processProvisioningJob(job) {
             [tenant.id, signup.admin_email.toLowerCase().trim(), signup.admin_password_hash, signup.admin_owner_name || signup.admin_email]
             );
             await seedStarterServices(tenant.id, signup.theme_id, client);
+            // A website reserved for this email replaces the template, whichever one they picked.
+            // A problem here must never block the signup itself, so it runs behind a savepoint.
+            await client.query('SAVEPOINT reserved_website');
+            try {
+                const customSite = await applyReservationForSignup(client, tenant.id, signup.admin_email);
+                if (customSite) console.log(`[Provisioning] Switched on the reserved "${customSite}" website for ${finalSlug}.`);
+                await client.query('RELEASE SAVEPOINT reserved_website');
+            } catch (siteErr) {
+                await client.query('ROLLBACK TO SAVEPOINT reserved_website');
+                console.error('[Provisioning] Reserved website was not applied:', siteErr.message);
+            }
             await client.query(`UPDATE provisioning_jobs SET status='completed',updated_at=NOW() WHERE id=$1`, [jobId]);
             await client.query(`UPDATE pending_signups SET status='provisioned',tenant_slug=$1 WHERE id=$2`, [finalSlug,signup.id]);
             const firstName = (signup.admin_owner_name || signup.admin_email).split(' ')[0];
