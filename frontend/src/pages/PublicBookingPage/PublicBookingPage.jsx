@@ -10,6 +10,7 @@ import { useLocation, useParams } from 'react-router-dom';
 import { api } from '../../api';
 import s from './PublicBookingPage.module.css';
 import TenantWebsite from '../../site/TenantWebsite';
+import CustomSiteBooking from '../../site/custom/CustomSiteBooking';
 import { resolveThemeKey } from '../../themes/registry';
 
 export default function PublicBookingPage({ hostSlug = null, notFound = false }) {
@@ -62,6 +63,15 @@ export default function PublicBookingPage({ hostSlug = null, notFound = false })
       <p>{pageError}</p>
     </div>
   );
+
+  // A custom-designed website: the server renders its home page; booking keeps the same look.
+  const homeHref = hostSlug ? '/' : `/${slug}`;
+  const customSite = tenant.custom_site && !preview;
+  if (customSite && page === 'book') return <CustomSiteBooking tenant={tenant} services={services} homeHref={homeHref} />;
+  if (customSite && page !== 'shop' && page !== 'order' && window.location.pathname !== homeHref) {
+    window.location.replace(homeHref);
+    return <div className={s.fullscreen}><div className={s.spinner} /></div>;
+  }
 
   return (
     <TenantWebsite

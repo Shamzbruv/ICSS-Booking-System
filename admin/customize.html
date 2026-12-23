@@ -75,6 +75,17 @@
     </div>
   </header>
 
+<section class="practice-privacy" id="customSiteNotice" aria-labelledby="customSiteNoticeTitle" hidden>
+    <div>
+        <p>Custom website active</p>
+        <h2 id="customSiteNoticeTitle">Your home page is a custom design</h2>
+        <p>ICSS built your home page by hand, so the template pages below do not change it. Your services, booking questions, booking widget colours, shop and bookings all work as normal. To change wording or photos on your home page, contact ICSS support.</p>
+    </div>
+    <div class="practice-privacy-actions">
+        <a class="btn btn-secondary" id="customSiteLink" target="_blank" rel="noopener noreferrer">View your website</a>
+    </div>
+</section>
+
 <section class="practice-privacy" id="practicePrivacy" aria-labelledby="practicePrivacyTitle" hidden>
     <div>
         <p data-practice-status>Medical template active</p>
@@ -132,6 +143,13 @@
 <script>
 requireAuth();populateUserUI();
 const slug=getTenantSlug();
+
+// ── Custom-designed website notice ──────────────────────────────────────────
+fetch('/api/v1/public/tenant',{headers:{'X-Tenant-Slug':slug}}).then(r=>r.ok?r.json():null).then(t=>{
+    if(!t||!t.custom_site)return;
+    document.getElementById('customSiteLink').href='/'+encodeURIComponent(slug);
+    document.getElementById('customSiteNotice').hidden=false;
+}).catch(()=>{});
 
 // ── View tabs ────────────────────────────────────────────────────────────────
 let builder=null;

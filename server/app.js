@@ -227,6 +227,9 @@ async function start() {
     try {
         validateEnvironment();
         await initDatabase();
+        // A reserved custom website whose owner signed up before the reservation existed.
+        await require('./services/customSites').claimReservedSites(require('./db/connection').transaction)
+            .catch(err => console.error('[CustomSites] Reserved websites were not checked:', err.message));
         await initQueue();
         app.listen(PORT, () => {
             console.log(`\n🚀 ICSS Booking System running on port ${PORT}`);

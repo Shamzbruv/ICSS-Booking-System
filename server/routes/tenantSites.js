@@ -9,11 +9,12 @@ const {
 } = require('../services/tenantSeo');
 const customDomains = require('../services/customDomainService');
 const { getCustomDomainConfig } = require('../services/customDomainConfig');
+const customSites = require('../services/customSites');
 
 async function findPublicTenant(slug) {
     if (!isTenantSlug(slug)) return null;
     const { rows } = await query(
-        `SELECT id, name, slug, branding, site_config, to_jsonb(tenants)->'shop_settings' AS shop_settings, is_test_account,
+        `SELECT id, name, slug, branding, site_config, to_jsonb(tenants)->'shop_settings' AS shop_settings, is_test_account, to_jsonb(tenants)->>'custom_site_key' AS custom_site_key,
                 EXISTS (SELECT 1 FROM services WHERE tenant_id = tenants.id AND active = true) AS has_services
          FROM tenants WHERE slug = $1 AND active = true`, [slug]);
     return rows[0] || null;
@@ -85,6 +86,13 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
             return res.redirect(308, (page === 'home' ? (prefix || '/') : prefix + '/' + page) + queryString);
         }
 
+        // A custom-designed website is one page: its home. Booking, shop and order tracking stay as they are.
+        const customSite = customSites.getCustomSite(tenant.custom_site_key);
+        if (customSite && !['home', 'book', 'shop', 'order'].includes(page)) {
+            const queryString = req.originalUrl.slice(req.path.length);
+            return res.redirect(302, (host ? '/' : '/' + slug) + queryString);
+        }
+
         const siteBase = host ? `https://${host}` : await customDomains.tenantSiteBase(tenant);
         const [{ rows: services }, assets, shell] = await Promise.all([
             query('SELECT name, description FROM services WHERE tenant_id = $1 AND active = true ORDER BY name LIMIT 30', [tenant.id]),
@@ -94,6 +102,18 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
         const platformBase = `${getCustomDomainConfig().platformOrigin}/${slug}`;
         const metadata = buildSiteMetadata(tenant, services, assets, { siteBase: siteBase === platformBase ? null : siteBase });
         const pageData = metadata.pages[page];
+        if (customSite && page === 'home') {
+            const origin = host ? `https://${host}` : getCustomDomainConfig().platformOrigin;
+            metadata.pages.home.title = customSite.title(metadata.brand.name);
+            metadata.pages.home.description = customSite.description;
+            if (!metadata.brand.image) metadata.brand.image = origin + customSite.image;
+            const { rows: bookable } = await query('SELECT id, name FROM services WHERE tenant_id = $1 AND active = true ORDER BY created_at', [tenant.id]);
+            const html = customSites.renderCustomHome(tenant, {
+                key: tenant.custom_site_key, head: renderHead(metadata, 'home', slug), bookUrl: host ? '/book' : `/${slug}/book`, services: bookable
+            });
+            if (metadata.pages.home.robots.startsWith('noindex')) res.set('X-Robots-Tag', metadata.pages.home.robots);
+            return res.set({ 'Cache-Control': 'no-cache', Vary: 'Host' }).type('html').send(html);
+        }
         let head = renderHead(metadata, page, slug);
         if (host) head += `\n<script type="application/json" id="tenant-host">${safeJson({ slug, host })}</script>`;
         const initialContent = renderContent(metadata, page);
