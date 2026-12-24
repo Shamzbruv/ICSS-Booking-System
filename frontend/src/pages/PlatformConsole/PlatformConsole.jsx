@@ -16,6 +16,7 @@ import ImpersonationBanner from './ImpersonationBanner';
 import WhatsAppSettings from './WhatsAppSettings';
 import Announcements from './Announcements';
 import CustomDomains from './CustomDomains';
+import Signups from './Signups';
 import ConsultationWorkspace from '../Consultations/ConsultationWorkspace';
 import TenantDrawer from './TenantDrawer';
 import InstallPlatformApp from './InstallPlatformApp';
@@ -70,6 +71,7 @@ const NAV = [
   { id: 'dashboard',  icon: 'dashboard', label: 'Dashboard' },
   { id: 'consultations', icon: 'calendar', label: 'Consultations', consultationTeam: true },
   { id: 'tenants',    icon: 'building', label: 'Tenants' },
+  { id: 'signups',    icon: 'users', label: 'Signups' },
   { id: 'themes',     icon: 'layout', label: 'Themes' },
   { id: 'jobs',       icon: 'activity', label: 'Jobs & Queue' },
   { id: 'announcements', icon: 'message', label: 'Announcements' },
@@ -576,6 +578,7 @@ const VIEW_MAP = {
   announcements: <Announcements />,
   whatsapp: <WhatsAppSettings />,
   domains: <CustomDomains />,
+  signups: <Signups />,
   dashboard:<DashboardView />,
   tenants:  <TenantsView />,
   themes:   <ThemesView />,

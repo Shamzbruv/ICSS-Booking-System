@@ -38,6 +38,9 @@ async function initQueue() {
     boss.on('error', error => console.error('[pg-boss] Error:', error));
 
     await boss.start();
+    // pg-boss 10 drops jobs sent to a queue that does not exist (send() returns null), so every
+    // queue this app uses is created up front. createQueue leaves an existing queue unchanged.
+    for (const name of Object.keys(QUEUE_RETRY_OPTIONS)) await boss.createQueue(name);
     console.log('✅ pg-boss background queue started');
 
     // ── Worker: PayPal Webhook → Ledger ────────────────────────────────────────
@@ -89,7 +92,12 @@ async function enqueue(queueName, data, options = {}) {
         throw new TypeError(`Queue ${queueName} requires an object payload.`);
     }
     const b = getQueue();
-    return b.send(queueName, data, { ...(QUEUE_RETRY_OPTIONS[queueName] || {}), ...options });
+    const jobId = await b.send(queueName, data, { ...(QUEUE_RETRY_OPTIONS[queueName] || {}), ...options });
+    // Without a singleton/throttle option, null means pg-boss did not store the job.
+    if (jobId == null && !options.singletonKey && !options.singletonSeconds) {
+        throw new Error(`Queue ${queueName} did not accept the job.`);
+    }
+    return jobId;
 }
 
 module.exports = { initQueue, getQueue, enqueue, singleJobWorker, QUEUE_RETRY_OPTIONS };

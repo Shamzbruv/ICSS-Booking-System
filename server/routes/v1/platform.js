@@ -53,6 +53,7 @@ router.use(authenticate, requirePlatformOwner);
 router.use('/announcements', require('./announcements').platformRouter);
 router.use('/whatsapp', require('./whatsappPlatform'));
 router.use('/custom-domains', require('./platformCustomDomains'));
+router.use('/signups', require('./platformSignups'));
 
 function ownerOnly(req, res, next) {
     if (req.user.role !== 'platform_owner') return res.status(403).json({ error: 'Only the Platform Owner can manage developer accounts.' });
