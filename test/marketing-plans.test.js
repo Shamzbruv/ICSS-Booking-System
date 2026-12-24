@@ -47,7 +47,7 @@ test('existing signups default to no interest and new subscriptions preserve tie
             plan_id text, terms_version text, terms_accepted_at timestamptz,
             terms_acceptance_ip text, terms_acceptance_user_agent text);
         CREATE TABLE tenants (slug text, name text, plan_id text, theme_id text,
-            paypal_subscription_id text, paypal_plan_id text, subscription_status text);
+            paypal_subscription_id text, paypal_plan_id text, subscription_status text, billing_method text);
         INSERT INTO pending_signups DEFAULT VALUES;
         INSERT INTO tenants DEFAULT VALUES;`);
     const migrations = read('server/db/connection.js').match(/ALTER TABLE \w+ ADD COLUMN IF NOT EXISTS (?:custom_domain_interest|signup_tier|paypal_checkout_plan_id|paypal_checkout_trial_days|custom_domain_included) [^`]+/g);
@@ -63,7 +63,8 @@ test('existing signups default to no interest and new subscriptions preserve tie
         const [signup] = (await db.query(pending + ' RETURNING *',
             ['token', null, 'Sample', 'test@example.org', 'hash', 'Owner', null, 'starter', '1', null, null, interest, kind, paypalPlan, interest ? 0 : 7])).rows;
         const [tenant] = (await db.query(provision, ['sample', signup.tenant_name, signup.plan_id,
-            null, 'sub', paypalPlan, interest ? 'paid' : 'trial', signup.custom_domain_interest, interest])).rows;
+            null, 'sub', paypalPlan, interest ? 'paid' : 'trial', signup.custom_domain_interest, interest, null])).rows;
+        assert.equal(tenant.billing_method, null, 'PayPal signups are not marked as manual billing');
         assert.equal(tenant.plan_id, 'starter');
         assert.equal(tenant.custom_domain_interest, interest);
         assert.equal(tenant.custom_domain_included, interest);

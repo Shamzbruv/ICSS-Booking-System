@@ -76,28 +76,31 @@ async function processProvisioningJob(job) {
                 await client.query(`UPDATE provisioning_jobs SET status='completed',updated_at=NOW() WHERE id=$1`, [jobId]);
                 return null;
             }
-            if (!['payment_verified','provisioning'].includes(signup.status) || !signup.payment_verified_at || !signup.paypal_subscription_id) {
+            // Manual billing: the Platform Owner confirmed payment outside PayPal (platformSignups.js).
+            const manual = signup.billing_method === 'manual';
+            if (!['payment_verified','provisioning'].includes(signup.status) || !signup.payment_verified_at || (!manual && !signup.paypal_subscription_id)) {
                 throw new Error('Signup payment has not been verified.');
             }
             await client.query(`UPDATE pending_signups SET status='provisioning' WHERE id=$1`, [signup.id]);
             await client.query(`UPDATE provisioning_jobs SET status='processing',attempts=attempts+1,error_message=NULL,updated_at=NOW() WHERE id=$1`, [jobId]);
 
             const payload = storedJob.payload || {};
-            const paypalSubId = signup.paypal_subscription_id;
-            const paypalPlanId = payload.paypal_plan_id || payload.plan_id || null;
+            const paypalSubId = manual ? null : signup.paypal_subscription_id;
+            const paypalPlanId = manual ? null : (payload.paypal_plan_id || payload.plan_id || null);
             const planId = normalizeInternalSignupPlanId(signup.plan_id);
-            if (signup.paypal_checkout_plan_id && signup.paypal_checkout_plan_id !== paypalPlanId) throw new Error('Provisioning plan does not match the verified signup.');
-            const professional = signup.signup_tier === 'professional' && Boolean(signup.paypal_checkout_plan_id && paypalPlanId === signup.paypal_checkout_plan_id);
+            if (!manual && signup.paypal_checkout_plan_id && signup.paypal_checkout_plan_id !== paypalPlanId) throw new Error('Provisioning plan does not match the verified signup.');
+            const professional = signup.signup_tier === 'professional' && (manual || Boolean(signup.paypal_checkout_plan_id && paypalPlanId === signup.paypal_checkout_plan_id));
             if (signup.signup_tier === 'professional' && !professional) throw new Error('Professional subscription has not been verified.');
-            const initialSubscriptionStatus = (signup.paypal_checkout_trial_days ?? (isConfiguredTrialPlan(paypalPlanId) ? 7 : 0)) > 0 ? 'trial' : 'paid';
+            const trialDays = signup.paypal_checkout_trial_days ?? (manual || isConfiguredTrialPlan(paypalPlanId) ? 7 : 0);
+            const initialSubscriptionStatus = trialDays > 0 ? 'trial' : 'paid';
             let finalSlug = slugifyBusinessName(signup.tenant_name);
             let tenant = null;
             for (let suffix = 1; suffix <= 10 && !tenant; suffix++) {
                 try {
                     const tenantResult = await client.query(
-                    `INSERT INTO tenants (slug, name, plan_id, theme_id, paypal_subscription_id, paypal_plan_id, subscription_status, custom_domain_interest, custom_domain_included)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
-                    [finalSlug, signup.tenant_name, planId, signup.theme_id, paypalSubId, paypalPlanId, initialSubscriptionStatus, signup.custom_domain_interest === true, professional]
+                    `INSERT INTO tenants (slug, name, plan_id, theme_id, paypal_subscription_id, paypal_plan_id, subscription_status, custom_domain_interest, custom_domain_included, billing_method)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+                    [finalSlug, signup.tenant_name, planId, signup.theme_id, paypalSubId, paypalPlanId, initialSubscriptionStatus, signup.custom_domain_interest === true, professional, manual ? 'manual' : null]
                     );
                     tenant = tenantResult.rows[0];
                 } catch (err) {
