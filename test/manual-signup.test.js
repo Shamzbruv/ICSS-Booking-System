@@ -72,3 +72,39 @@ test('private signup links only match their own token and email', () => {
     assert.match(resolver, /'\/payments\/private-invite\/'/);
     assert.match(read('frontend/src/pages/OnboardingWizard/OnboardingWizard.jsx'), /invite \? <StepPrivate/);
 });
+
+test('a wrong password on the sign-in page shows its message instead of reloading the page', () => {
+    const admin = read('admin/js/admin.js');
+    assert.match(admin, /if \(res\.status === 401 && token\) \{\s*clearAuth\(\);/, 'only a request that carried a session is treated as an expired session');
+    const login = read('admin/login.html');
+    assert.match(login, /replace\(\/\[\^a-z0-9\]\+\/g, '-'\)/, 'a business name typed as the handle becomes the handle');
+    assert.match(read('server/routes/v1/auth.js'), /We could not find that Business Handle/);
+});
+
+test('stuck, duplicate and test signups can be removed without leaving a PayPal subscription billing', () => {
+    const route = read('server/routes/v1/platformSignups.js');
+    assert.match(route, /router\.post\('\/:id\/delete', ownerOnly/);
+    assert.match(route, /confirm !== true/);
+    assert.match(route, /This business is active/);
+    assert.match(route, /cancelSubscriptionIfBillable\(signup\.paypal_subscription_id/);
+    assert.match(route, /so nothing was deleted/, 'a failed PayPal cancellation keeps the signup');
+    assert.match(route, /DELETE FROM provisioning_jobs WHERE signup_token/);
+    assert.match(route, /platform\.signup_deleted/);
+    assert.match(route, /AS stuck/);
+
+    const paypal = read('server/services/paypalApi.js');
+    assert.match(paypal, /\['ACTIVE', 'APPROVED', 'SUSPENDED'\]\.includes\(subscription\.status\)/);
+    const payments = read('server/routes/v1/payments.js');
+    assert.doesNotMatch(payments, /throw new Error\("Signup already bound to a different subscription\."\)/, 'a duplicate subscription no longer makes PayPal retry forever');
+    assert.doesNotMatch(payments, /PayPal signup token \$\{custom_id\} was not found/);
+    assert.equal((payments.match(/await cancelStraySignupSubscription\(/g) || []).length, 2);
+    assert.match(payments, /SELECT slug FROM tenants WHERE paypal_subscription_id = \$1/, 'a subscription a business is billed on is never cancelled');
+
+    const provisioning = read('server/services/provisioning.js');
+    assert.match(provisioning, /status='duplicate'/);
+    assert.match(provisioning, /No second account was created/);
+
+    const view = read('frontend/src/pages/PlatformConsole/Signups.jsx');
+    assert.match(view, /\/delete`, 'POST', \{ confirm: true \}/);
+    assert.match(view, /will be cancelled so they are not billed/);
+});

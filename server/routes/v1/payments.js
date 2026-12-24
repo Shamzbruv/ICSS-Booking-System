@@ -13,7 +13,7 @@ const { paymentLimiter } = require('../../middleware/rateLimiter');
 const { enqueueProvisioningJob } = require('../../services/provisioning');
 const { enqueueEmailOutbox } = require('../../services/emailOutbox');
 const { getPayPalSignupConfig, normalizeInternalSignupPlanId, validateProfessionalPlan, signupConfigForPending } = require('../../services/paypalConfig');
-const { verifySignupSubscription, getPlan } = require('../../services/paypalApi');
+const { verifySignupSubscription, getPlan, cancelSubscriptionIfBillable } = require('../../services/paypalApi');
 const { getCustomDomainConfig, provisioningConfigProblems } = require('../../services/customDomainConfig');
 const CURRENT_TERMS_VERSION = '2026-05-05';
 
@@ -162,6 +162,17 @@ async function verifyPayPalWebhookSignature(req) {
 }
 
 // POST /api/v1/payments/paypal/webhook
+// Cancel a signup subscription that will never get an account (a duplicate, or one whose signup
+// was deleted). Never touches a subscription that an existing business is billed on.
+async function cancelStraySignupSubscription(subscriptionId, reason) {
+    const owner = await query(
+        `SELECT slug FROM tenants WHERE paypal_subscription_id = $1
+         UNION ALL SELECT tenant_slug FROM pending_signups WHERE paypal_subscription_id = $1 AND status = 'provisioned' LIMIT 1`,
+        [subscriptionId]);
+    if (owner.rows.length) return `kept (belongs to ${owner.rows[0].slug || 'a business'})`;
+    return cancelSubscriptionIfBillable(subscriptionId, reason);
+}
+
 router.post('/paypal/webhook', async (req, res) => {
     let claimedEventId = null;
     try {
@@ -202,7 +213,12 @@ router.post('/paypal/webhook', async (req, res) => {
                          const pending = pendingRes.rows[0];
                          const signupConfig = signupConfigForPending(pending);
                          if (pending.status === "provisioned") return res.json({received:true});
-                         if (pending.paypal_subscription_id && pending.paypal_subscription_id !== paypalEvent.resource?.id) throw new Error("Signup already bound to a different subscription.");
+                         if ((pending.paypal_subscription_id && pending.paypal_subscription_id !== paypalEvent.resource?.id) || pending.status === 'duplicate') {
+                             // A second PayPal subscription for one signup would bill the business twice.
+                             const outcome = await cancelStraySignupSubscription(paypalEvent.resource?.id, 'Duplicate ICSS Bookings signup subscription');
+                             console.warn(`[PayPal Webhook] Extra subscription ${paypalEvent.resource?.id} for one signup: ${outcome}.`);
+                             return res.json({ received: true, duplicate: true });
+                         }
                          if (pending.signup_tier === "professional" && paypalEvent.resource?.status !== "ACTIVE") return res.json({received:true});
                          if (paypalEvent.resource?.plan_id !== signupConfig.planId || !paypalEvent.resource?.id) {
                              throw new Error('Verified PayPal event does not match the configured signup plan.');
@@ -218,7 +234,10 @@ router.post('/paypal/webhook', async (req, res) => {
                              console.error('[PayPal Webhook] Failed to send signup welcome email:', err.message);
                          });
                  } else {
-                     throw new Error(`PayPal signup token ${custom_id} was not found.`);
+                     // The signup was deleted by the Platform Owner, so no account will be made for this
+                     // subscription. Stop it rather than bill for nothing, and stop PayPal retrying.
+                     const outcome = await cancelStraySignupSubscription(paypalEvent.resource?.id, 'ICSS Bookings signup was removed');
+                     console.warn(`[PayPal Webhook] Subscription ${paypalEvent.resource?.id} has no signup: ${outcome}.`);
                  }
              }
         }

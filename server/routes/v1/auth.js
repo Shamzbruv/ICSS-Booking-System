@@ -103,7 +103,7 @@ router.post('/login', authLimiter, async (req, res) => {
                 `SELECT id FROM tenants WHERE slug = $1 AND active = true`, [tenantSlug]
             );
             if (tenantResult.rows.length === 0) {
-                return res.status(401).json({ error: 'Invalid credentials.' });
+                return res.status(401).json({ error: 'We could not find that Business Handle. Check the spelling, or leave it blank if you have one business.', requiresHandle: true });
             }
             tenantFilter = ` AND u.tenant_id = $2`;
             params.push(tenantResult.rows[0].id);
