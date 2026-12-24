@@ -155,7 +155,9 @@ async function apiFetch(path, options = {}) {
 
     const res = await fetch(API_BASE + path, { ...options, headers, body });
 
-    if (res.status === 401) {
+    // A 401 means an expired session only when one was sent. Without a token (the sign-in
+    // form) it is a wrong email or password, and the page must show that message.
+    if (res.status === 401 && token) {
         clearAuth();
         window.location.href = 'login.html';
         throw new Error('Session expired. Please log in again.');

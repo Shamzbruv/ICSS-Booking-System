@@ -118,7 +118,9 @@
             const email      = document.getElementById('loginEmail').value.trim();
             const password   = document.getElementById('loginPassword').value;
             const slugEl     = document.getElementById('loginSlug');
-            const slug       = slugEl.value.trim();
+            const slug       = slugEl.value.trim().toLowerCase()
+                .replace(/^https?:\/\//, '').replace(/^[^/]*icssbookings\.com\/?/, '').replace(/^@/, '')
+                .split(/[/?#]/)[0].replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
             const rememberMe = document.getElementById('rememberMe').checked;
 
             errEl.textContent = '';

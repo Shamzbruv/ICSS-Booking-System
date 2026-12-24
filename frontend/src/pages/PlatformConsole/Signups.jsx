@@ -19,7 +19,9 @@ const when = value => (value ? new Date(value).toLocaleString() : '—');
 
 function statusLabel(row) {
   if (row.status === 'provisioned') return ['Active', s['statusPill--active']];
+  if (row.status === 'duplicate') return ['Duplicate', s['badge--danger']];
   if (row.job_status === 'failed') return ['Setup failed', s['badge--danger']];
+  if (row.stuck) return ['Stuck', s['badge--danger']];
   if (row.status === 'payment_verified' || row.status === 'provisioning') return ['Setting up…', ''];
   return ['Waiting for payment', ''];
 }
@@ -64,6 +66,18 @@ export default function Signups() {
   const [open, setOpen] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [deleting, setDeleting] = useState(null);
+
+  const remove = async (row) => {
+    const paypalNote = row.paypal_subscription_id ? `\n\nIts PayPal subscription (${row.paypal_subscription_id}) will be cancelled so they are not billed.` : '';
+    if (!window.confirm(`Delete the signup for ${row.tenant_name} (${row.admin_email})? This cannot be undone.${paypalNote}`)) return;
+    setDeleting(row.id); setError(''); setNotice('');
+    try {
+      const result = await request(`/${row.id}/delete`, 'POST', { confirm: true });
+      setNotice(`Deleted the signup for ${row.tenant_name}.${result.paypal ? ` PayPal subscription: ${result.paypal}.` : ''}`);
+      load();
+    } catch (err) { setError(err.message); } finally { setDeleting(null); }
+  };
 
   const load = useCallback(() => {
     setError('');
@@ -83,7 +97,8 @@ export default function Signups() {
       {error && <p style={{ color: '#f87171' }}>{error}</p>}
       {!rows ? <p>Loading…</p> : !rows.length ? <p style={{ color: 'var(--pc-muted)' }}>No signups found.</p> : rows.map((row) => {
         const [label, tone] = statusLabel(row);
-        const canActivate = isOwner && !row.paid_with_paypal && !['provisioned', 'provisioning'].includes(row.status);
+        const canActivate = isOwner && !row.paid_with_paypal && !['provisioned', 'provisioning', 'duplicate'].includes(row.status);
+        const canDelete = isOwner && !['provisioned', 'provisioning'].includes(row.status);
         return (
           <div key={row.id} style={card}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -93,11 +108,16 @@ export default function Signups() {
                   {row.admin_owner_name ? `${row.admin_owner_name} · ` : ''}{row.admin_email} · {row.signup_tier === 'professional' ? 'Professional' : 'Standard'}
                   {row.theme_name ? ` · ${row.theme_name}` : ''} · started {when(row.created_at)}
                 </div>
+                {row.paypal_subscription_id && <div style={{ fontSize: '0.85rem', marginTop: 4 }}>PayPal subscription: {row.paypal_subscription_id}</div>}
+                {row.stuck && <div style={{ color: '#f87171', fontSize: '0.85rem', marginTop: 4 }}>Payment was confirmed but setup never started. Delete this signup if the business already has an account.</div>}
                 {row.billing_method === 'manual' && <div style={{ fontSize: '0.85rem', marginTop: 4 }}>Manual billing: {row.manual_payment_reference}</div>}
                 {row.job_status === 'failed' && row.job_error && <div style={{ color: '#f87171', fontSize: '0.85rem', marginTop: 4 }}>{row.job_error}</div>}
                 {row.tenant_slug && row.status === 'provisioned' && <div style={{ fontSize: '0.85rem', marginTop: 4 }}><a href={`/${row.tenant_slug}`} target="_blank" rel="noreferrer">/{row.tenant_slug}</a></div>}
               </div>
-              {canActivate && open !== row.id && <button type="button" className={s.btnPrimary} onClick={() => { setOpen(row.id); setNotice(''); }}>Activate without PayPal</button>}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                {canActivate && open !== row.id && <button type="button" className={s.btnPrimary} onClick={() => { setOpen(row.id); setNotice(''); }}>Activate without PayPal</button>}
+                {canDelete && <button type="button" className={s.btnGhost} style={{ color: '#f87171' }} disabled={deleting === row.id} onClick={() => remove(row)}>{deleting === row.id ? 'Deleting…' : 'Delete'}</button>}
+              </div>
             </div>
             {open === row.id && (
               <ActivatePanel row={row} onCancel={() => setOpen(null)} onDone={() => {

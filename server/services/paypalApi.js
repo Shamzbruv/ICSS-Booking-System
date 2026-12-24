@@ -108,6 +108,17 @@ async function cancelSubscription(subscriptionId, reason) {
     }
 }
 
+// Cancel a subscription only if it can bill (active, approved or suspended). One that was never
+// approved cannot charge anyone and PayPal refuses to cancel it, so it is left alone.
+// Returns what happened, for logs and the Platform Console.
+async function cancelSubscriptionIfBillable(subscriptionId, reason) {
+    if (!/^I-[A-Z0-9]+$/i.test(String(subscriptionId || ''))) return 'no subscription ID';
+    const subscription = await getSubscription(subscriptionId).catch(err => { if (err.status === 404) return { status: 'NOT_FOUND' }; throw err; });
+    if (!['ACTIVE', 'APPROVED', 'SUSPENDED'].includes(subscription.status)) return `left alone (${subscription.status})`;
+    await cancelSubscription(subscriptionId, reason);
+    return 'cancelled';
+}
+
 /** Completed/refunded transactions on a subscription between two dates. */
 async function listSubscriptionTransactions(subscriptionId, startTime, endTime = new Date()) {
     if (!/^I-[A-Z0-9]+$/i.test(String(subscriptionId || ''))) throw Object.assign(new Error('Invalid PayPal subscription ID.'), { status:400 });
@@ -141,5 +152,5 @@ async function verifySignupSubscription({ subscriptionId, signupToken, expectedP
 
 module.exports = {
     apiBase, paypalMode, getSubscription, verifySignupSubscription, requireCredentials,
-    getPlan, createSubscription, cancelSubscription, listSubscriptionTransactions, verifyWebhookWithPayPal,
+    getPlan, createSubscription, cancelSubscription, cancelSubscriptionIfBillable, listSubscriptionTransactions, verifyWebhookWithPayPal,
 };

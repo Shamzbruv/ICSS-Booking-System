@@ -81,6 +81,19 @@ async function processProvisioningJob(job) {
             if (!['payment_verified','provisioning'].includes(signup.status) || !signup.payment_verified_at || (!manual && !signup.paypal_subscription_id)) {
                 throw new Error('Signup payment has not been verified.');
             }
+            // A business that signed up twice (for example once through PayPal and once by a private
+            // link) must not end up with two accounts under the same email and name.
+            const twin = await client.query(
+                `SELECT t.slug FROM users u JOIN tenants t ON t.id = u.tenant_id
+                 WHERE lower(u.email) = lower($1) AND lower(t.name) = lower($2) LIMIT 1`,
+                [signup.admin_email, signup.tenant_name]);
+            if (twin.rows.length) {
+                await client.query(`UPDATE pending_signups SET status='duplicate' WHERE id=$1`, [signup.id]);
+                await client.query(`UPDATE provisioning_jobs SET status='failed',error_message=$2,updated_at=NOW() WHERE id=$1`,
+                    [jobId, `This business already has an account (${twin.rows[0].slug}). No second account was created.`]);
+                console.warn(`[Provisioning] Skipped a duplicate signup for ${twin.rows[0].slug}.`);
+                return null;
+            }
             await client.query(`UPDATE pending_signups SET status='provisioning' WHERE id=$1`, [signup.id]);
             await client.query(`UPDATE provisioning_jobs SET status='processing',attempts=attempts+1,error_message=NULL,updated_at=NOW() WHERE id=$1`, [jobId]);
 
