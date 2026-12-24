@@ -130,6 +130,8 @@ async function tenantResolver(req, res, next) {
         req.path.startsWith('/payments/paypal/webhook') ||
         req.path === '/payments/paypal/approve' ||
         req.path === '/payments/paypal/create-subscription' ||
+        req.path === '/payments/private-signup' ||
+        req.path.startsWith('/payments/private-invite/') ||
         req.path.startsWith('/themes') ||
         req.path.startsWith('/public/provisioning-status')) {
         return next();

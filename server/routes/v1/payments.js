@@ -376,6 +376,74 @@ router.post('/paypal/create-subscription', paymentLimiter, async (req, res) => {
     }
 });
 
+// ── Private signup link (billing outside PayPal) ─────────────────────────────
+// GET  /api/v1/payments/private-invite/:token  → is this link valid, and for which email
+// POST /api/v1/payments/private-signup         → create the account without PayPal
+router.get('/private-invite/:token', paymentLimiter, (req, res) => {
+    const { findInvite } = require('../../services/privateInvites');
+    const invite = findInvite(req.params.token);
+    res.set('Cache-Control', 'no-store');
+    if (!invite) return res.status(404).json({ error: 'This private signup link is not valid. Please contact ICSS support.' });
+    res.json({ valid: true, email: invite.email, plan: 'standard', trial_days: 7 });
+});
+
+router.post('/private-signup', paymentLimiter, async (req, res) => {
+    try {
+        const { findInvite } = require('../../services/privateInvites');
+        const { transaction } = require('../../db/connection');
+        const { invite: inviteToken, tenant_name, admin_password, admin_owner_name, theme_id, terms_accepted, terms_version } = req.body || {};
+        const invite = findInvite(inviteToken);
+        if (!invite) return res.status(404).json({ error: 'This private signup link is not valid. Please contact ICSS support.' });
+
+        const email = String(req.body?.admin_email || '').trim().toLowerCase();
+        if (email !== invite.email) return res.status(400).json({ error: 'This private link is for a different email address.' });
+        const name = String(tenant_name || '').trim();
+        const owner = String(admin_owner_name || '').trim();
+        if (name.length < 2 || name.length > 120 || owner.length < 2 || owner.length > 120) return res.status(400).json({ error: 'Business and owner names must be between 2 and 120 characters.' });
+        if (!admin_password || String(admin_password).length < 8 || String(admin_password).length > 128 || !/[A-Za-z]/.test(admin_password) || !/\d/.test(admin_password)) return res.status(400).json({ error: 'Password must be 8–128 characters and include a letter and number.' });
+        if (terms_accepted !== true) return res.status(400).json({ error: 'You must accept the Terms & Conditions before creating an account.' });
+        if (terms_version !== CURRENT_TERMS_VERSION) return res.status(400).json({ error: 'The Terms & Conditions version is invalid or outdated. Please refresh and try again.' });
+        if (theme_id) {
+            const theme = await query(`SELECT id FROM themes WHERE id = $1 AND NOT (name = ANY($2::text[]))`, [theme_id, retiredStarterNames]);
+            if (!theme.rows.length) return res.status(400).json({ error: 'Selected theme is invalid.' });
+        }
+
+        const hash = await require('bcryptjs').hash(admin_password, 12);
+        const result = await transaction(async (client) => {
+            await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, ['private-signup:' + email]);
+            const user = await client.query(`SELECT 1 FROM users WHERE lower(email) = $1 LIMIT 1`, [email]);
+            if (user.rows.length) return { exists: true };
+            const started = await client.query(
+                `SELECT signup_token FROM pending_signups
+                 WHERE lower(admin_email) = $1 AND billing_method = 'manual' AND status IN ('payment_verified','provisioning','provisioned')
+                 ORDER BY created_at DESC LIMIT 1`, [email]);
+            if (started.rows.length) return { signupToken: started.rows[0].signup_token, resumed: true };
+            const signupToken = crypto.randomUUID();
+            await client.query(
+                `INSERT INTO pending_signups (
+                    signup_token, tenant_slug, tenant_name, admin_email, admin_password_hash, admin_owner_name, theme_id, plan_id,
+                    terms_version, terms_accepted_at, terms_acceptance_ip, terms_acceptance_user_agent, custom_domain_interest,
+                    signup_tier, paypal_checkout_trial_days, status, payment_verified_at, billing_method, manual_payment_reference, expires_at
+                 ) VALUES ($1, NULL, $2, $3, $4, $5, $6, 'starter', $7, NOW(), $8, $9, FALSE,
+                           'standard', 7, 'payment_verified', NOW(), 'manual', 'Private signup link (billed outside PayPal)', NOW() + INTERVAL '7 days')`,
+                [signupToken, name, email, hash, owner, theme_id || null, terms_version, req.ip || null, (req.get('user-agent') || '').slice(0, 512) || null]
+            );
+            return { signupToken };
+        });
+        if (result.exists) return res.status(409).json({ error: 'An account with this email already exists. Please sign in instead.', sign_in: true });
+
+        await enqueueProvisioningJob(null, result.signupToken, 'private-signup:' + result.signupToken, { manual_billing: true, private_invite: true });
+        if (!result.resumed) {
+            const { logAudit } = require('../../services/audit');
+            await logAudit({ tenantId: null, action: 'signup.private_link_used', entity: 'pending_signup', metadata: { email, business: name }, ipAddress: req.ip }).catch(() => {});
+        }
+        res.json({ success: true, signup_token: result.signupToken, status: 'payment_verified' });
+    } catch (e) {
+        console.error('[Private Signup Error]', e);
+        res.status(500).json({ error: 'We could not start your account. Please try again or contact ICSS support.' });
+    }
+});
+
 // POST /api/v1/payments/wipay/webhook — Server-Side Callback
 router.post('/wipay/webhook', async (req, res) => {
     try {

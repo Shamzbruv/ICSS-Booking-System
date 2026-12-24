@@ -63,6 +63,8 @@ export const api = {
   // Onboarding – create pending signup + PayPal subscription
   createPendingSignup: (body) => apiFetch('/payments/paypal/create-subscription', { method: 'POST', body }),
   approvePayPalSubscription: (body) => apiFetch('/payments/paypal/approve', { method: 'POST', body }),
+  privateInvite: (token) => apiFetch(`/payments/private-invite/${encodeURIComponent(token)}`),
+  privateSignup: (body) => apiFetch('/payments/private-signup', { method: 'POST', body }),
 
   // Editor – layout CRUD
   getLayout:  (slug)         => apiFetch(`/tenants/${slug}/layout`),
