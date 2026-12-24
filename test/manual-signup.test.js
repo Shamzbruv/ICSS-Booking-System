@@ -49,3 +49,26 @@ test('platform owner can activate a signup paid outside PayPal; provisioning acc
     assert.match(consoleView, /id: 'signups'/);
     assert.match(consoleView, /signups: <Signups \/>/);
 });
+
+test('private signup links only match their own token and email', () => {
+    const { parseInvites, findInvite } = require('../server/services/privateInvites');
+    const token = 'abcDEF123_-abcDEF123_-abcd';
+    const env = { PRIVATE_SIGNUP_INVITES: ` ${token}=Owner@Example.com , short=x@example.com, bad=not-an-email, =nobody@example.com` };
+    assert.deepEqual(parseInvites(env), [{ token, email: 'owner@example.com' }]);
+    assert.deepEqual(findInvite(token, env), { token, email: 'owner@example.com' });
+    assert.equal(findInvite(token + 'x', env), null);
+    assert.equal(findInvite('short', env), null);
+    assert.equal(findInvite('', env), null);
+    assert.equal(findInvite(token, {}), null);
+
+    const route = read('server/routes/v1/payments.js');
+    assert.match(route, /router\.post\('\/private-signup', paymentLimiter/);
+    assert.match(route, /email !== invite\.email/);
+    assert.match(route, /SELECT 1 FROM users WHERE lower\(email\) = \$1/);
+    assert.match(route, /pg_advisory_xact_lock/);
+    assert.match(route, /'payment_verified', NOW\(\), 'manual'/);
+    const resolver = read('server/middleware/tenantResolver.js');
+    assert.match(resolver, /'\/payments\/private-signup'/);
+    assert.match(resolver, /'\/payments\/private-invite\/'/);
+    assert.match(read('frontend/src/pages/OnboardingWizard/OnboardingWizard.jsx'), /invite \? <StepPrivate/);
+});

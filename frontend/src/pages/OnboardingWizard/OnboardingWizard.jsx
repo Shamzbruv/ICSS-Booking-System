@@ -56,7 +56,7 @@ function PlanSummary({ professional }) {
   </p>;
 }
 
-function StepBasics({ data, onChange, onNext }) {
+function StepBasics({ data, onChange, onNext, invite }) {
   const [err, setErr] = useState('');
 
   // password is in a ref to keep it out of localStorage persistence entirely
@@ -79,6 +79,7 @@ function StepBasics({ data, onChange, onNext }) {
   return (
     <>
       <h1 className={s.wizard__title}>{data.professional ? "Start Professional" : "Start your free trial"}</h1>
+      {invite ? <PrivatePlanSummary /> : <>
       <fieldset className={s.planChoices}>
         <legend>Choose your plan</legend>
         {['Standard', 'Professional'].map(name => (
@@ -90,6 +91,7 @@ function StepBasics({ data, onChange, onNext }) {
         ))}
       </fieldset>
       <PlanSummary professional={data.professional} />
+      </>}
       <div className={s.wizard__field}>
         <label className={s.wizard__label} htmlFor="business-name">Business Name</label>
         <input id="business-name" autoComplete="organization" required value={data.businessName} onChange={e => onChange('businessName', e.target.value)} placeholder="e.g. Luxe Hair Studio" />
@@ -100,7 +102,8 @@ function StepBasics({ data, onChange, onNext }) {
       </div>
       <div className={s.wizard__field}>
         <label className={s.wizard__label} htmlFor="email">Email Address</label>
-        <input type="email" id="email" autoComplete="email" required value={data.email} onChange={e => onChange('email', e.target.value)} placeholder="you@example.com" />
+        <input type="email" id="email" autoComplete="email" required value={data.email} readOnly={Boolean(invite)} onChange={e => onChange('email', e.target.value)} placeholder="you@example.com" />
+        {invite && <p className={s.wizard__hint}>This private link is set up for this email address.</p>}
       </div>
       <div className={s.wizard__field}>
         <label className={s.wizard__label} htmlFor="password">Password</label>
@@ -316,6 +319,63 @@ function StepPayPal({ data, onNext }) {
   );
 }
 
+// ── Private signup link (billed outside PayPal) ─────────────────────────────
+function PrivatePlanSummary() {
+  return <p className={s.planSummary} aria-live="polite">
+    <strong>Standard · private signup · 7 days free</strong>
+    <span>Your plan was arranged directly with iCreate Solutions &amp; Services. No PayPal needed: after your free trial you are billed monthly by invoice.</span>
+  </p>;
+}
+
+function StepPrivate({ data, invite, onNext }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [signIn, setSignIn] = useState(false);
+  const start = async () => {
+    if (!data.password) return setErr('Session expired. Please go back and re-enter your password.');
+    if (!data.termsAccepted) return setErr('You must accept the Terms & Conditions before continuing.');
+    setBusy(true); setErr(''); setSignIn(false);
+    try {
+      const res = await api.privateSignup({
+        invite:           invite.token,
+        tenant_name:      data.businessName,
+        admin_email:      data.email,
+        admin_password:   data.password,
+        admin_owner_name: data.ownerName,
+        theme_id:         data.themeId || null,
+        terms_accepted:   Boolean(data.termsAccepted),
+        terms_version:    TERMS_VERSION,
+      });
+      localStorage.setItem('icss_signup_token', res.signup_token);
+      localStorage.setItem('icss_signup_email', data.email);
+      localStorage.removeItem(INVITE_KEY);
+      onNext();
+    } catch (e) {
+      setErr(e.message);
+      setSignIn(Boolean(e.data?.sign_in));
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <h1 className={s.wizard__title}>Start your free trial</h1>
+      <PrivatePlanSummary />
+      <div style={{ padding: '24px', textAlign: 'center', background: 'var(--color-surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+        <p style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 16 }}>
+          ICSS Bookings — Standard Monthly Plan for {data.businessName || 'your business'}
+        </p>
+        <button className={`${s.btn} ${s['btn--primary']}`} onClick={start} disabled={busy} style={{ width: '100%' }}>
+          {busy ? 'Setting up your account…' : 'Start my account →'}
+        </button>
+        <p className={s.wizard__hint} style={{ marginTop: 12 }}>
+          By continuing, you confirm your acceptance of the <a href={TERMS_URL} target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.
+        </p>
+      </div>
+      {err && <p role="alert" className={s.wizard__error}>{err} {signIn && <a href="/admin/login.html">Sign in</a>}</p>}
+    </>
+  );
+}
+
 // ── Step 3: Success ──────────────────────────────────────────────────────────
 function StepSuccess({ navigate }) {
   useEffect(() => {
@@ -333,6 +393,7 @@ function StepSuccess({ navigate }) {
 
 // ── Main Wizard Shell ────────────────────────────────────────────────────────
 const PERSIST_KEY = 'icss_onboarding';
+const INVITE_KEY = 'icss_private_invite';
 
 // Fields safe to persist across refreshes (password is explicitly excluded)
 const SAFE_FIELDS = ['professional', 'businessName', 'ownerName', 'email', 'themeId', 'themeName', 'termsAccepted'];
@@ -346,8 +407,17 @@ export default function OnboardingWizard() {
     return /^[a-z-]{1,48}$/.test(key) ? key : '';
   });
 
+  const [inviteToken] = useState(() => {
+    const fromLink = new URLSearchParams(window.location.search).get('invite') || '';
+    if (/^[A-Za-z0-9_-]{24,128}$/.test(fromLink)) { localStorage.setItem(INVITE_KEY, fromLink); return fromLink; }
+    return localStorage.getItem(INVITE_KEY) || '';
+  });
+  const [invite, setInvite] = useState(null);
+  const [inviteError, setInviteError] = useState('');
+
   const [step, setStep] = useState(() => {
     if (preferred || explicitPlan) return 0;
+    if (new URLSearchParams(window.location.search).get('invite')) return 0;
     try {
       const saved = localStorage.getItem(PERSIST_KEY);
       return saved ? (JSON.parse(saved).step ?? 0) : 0;
@@ -385,6 +455,22 @@ export default function OnboardingWizard() {
     }
   }, [step, data]);
 
+  // Private signup link: check it and lock the account to its email.
+  useEffect(() => {
+    if (!inviteToken) return;
+    let live = true;
+    api.privateInvite(inviteToken).then(res => {
+      if (!live) return;
+      setInvite({ token: inviteToken, email: res.email });
+      setData(d => ({ ...d, professional: false, email: res.email }));
+    }).catch(e => {
+      if (!live) return;
+      localStorage.removeItem(INVITE_KEY);
+      setInviteError(e.message);
+    });
+    return () => { live = false; };
+  }, [inviteToken]);
+
   // Receive theme choice coming back from ThemeSelector
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -403,9 +489,9 @@ export default function OnboardingWizard() {
 
   const renderStep = () => {
     switch (step) {
-      case 0: return <StepBasics  data={data} onChange={onChange} onNext={onNext} />;
+      case 0: return <StepBasics  data={data} onChange={onChange} onNext={onNext} invite={invite} />;
       case 1: return <StepTheme data={data} onSelect={selectTheme} preferred={preferred} onPreferredUsed={() => setPreferred('')} onNext={onNext} onBack={onBack} />;
-      case 2: return <StepPayPal  data={data} onNext={onNext} />;
+      case 2: return invite ? <StepPrivate data={data} invite={invite} onNext={onNext} /> : <StepPayPal  data={data} onNext={onNext} />;
       case 3: return <StepSuccess navigate={navigate} />;
       default: return null;
     }
@@ -421,7 +507,8 @@ export default function OnboardingWizard() {
         </a>
         <StepDots current={step} />
         <p className={s['wizard__step-label']} role="status">{step < TOTAL_STEPS ? `Step ${step + 1} of 3 · ${['Your business', 'Your booking page', 'Your subscription'][step]}` : 'Setup complete'}</p>
-        {renderStep()}
+        {inviteError && <p role="alert" className={s.wizard__error}>{inviteError}</p>}
+        {inviteToken && !invite && !inviteError ? <p role="status">Checking your private signup link…</p> : renderStep()}
       </div>
       <p className={s.wizard__footer}>Built in Jamaica. Here to help.<br /><a href="https://wa.me/18765857469">Chat on WhatsApp</a> · <a href="mailto:icreatesolutions.ja@gmail.com">Email support</a></p>
     </div>
