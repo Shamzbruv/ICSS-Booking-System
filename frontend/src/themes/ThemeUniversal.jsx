@@ -1,4 +1,5 @@
 import SharedBookingTheme from './SharedBookingTheme';
+import { servicePriceLabel } from '../utils/servicePricing';
 
 const staffMembers = [
   { label: 'Anyone available' },
@@ -26,7 +27,7 @@ export default function ThemeUniversal({ tenant, services }) {
         buildNotes: ({ selectedOption, extraState }) =>
           `Staff: ${selectedOption?.label || 'Anyone available'}\nNotes: ${extraState.notes || 'None'}`,
         footerNote: 'Secure booking. Confirmation and payment details will be sent by email.',
-        priceFormatter: (service) => Number(service?.price || 0) === 0 ? 'Free' : `$${Number(service.price).toLocaleString()}`,
+        priceFormatter: (service) => servicePriceLabel(service),
         palette: {
           pageBg: '#f5f7fb',
           pageAccentA: 'rgba(108, 99, 255, 0.16)',

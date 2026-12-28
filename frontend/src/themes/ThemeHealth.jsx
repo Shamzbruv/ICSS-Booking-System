@@ -1,4 +1,5 @@
 import SharedBookingTheme from './SharedBookingTheme';
+import { currencyOf, formatMoney, servicePriceLabel } from '../utils/servicePricing';
 
 export default function ThemeHealth({ tenant, services }) {
   return (
@@ -15,8 +16,8 @@ export default function ThemeHealth({ tenant, services }) {
         privacyNotice: 'Use this form to schedule an appointment. Contact the practice directly about symptoms, medications, insurance or medical records.',
         receiptLabel: 'Bank transfer receipt only',
         receiptHelperText: 'Upload only proof of payment. Contact the practice directly about insurance and medical documents.',
-        priceFormatter: (service) => Number(service?.price || 0) === 0 ? 'Cost varies' : `$${Number(service.price).toLocaleString()}`,
-        totalFormatter: (_, service) => Number(service?.price || 0) === 0 ? 'Contact the practice' : `$${Number(service?.price || 0).toLocaleString()}`,
+        priceFormatter: (service) => servicePriceLabel(service, { free: 'Cost varies' }),
+        totalFormatter: (total, service) => Number(service?.price || 0) === 0 ? 'Contact the practice' : formatMoney(total, currencyOf(service)),
         totalLabel: 'Estimated cost',
         footerNote: 'Please review the cancellation policy in your confirmation email.',
         palette: {

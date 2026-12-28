@@ -16,8 +16,9 @@ const { saveBookingReviewEmail, dispatchEmailOutbox } = require('../../services/
 const { sendBookingConfirmationNotifications } = require('../../services/bookingNotifications');
 const calendarSync              = require('../../services/calendarSync');
 const { normalizeDepositConfig, calculateAmountDue } = require('../../services/paymentRules');
-const { convertForPayPal } = require('../../services/currencyConversion');
-const { getGateway, isLinkGateway, isReceiptGateway, isGatewayEnabled, buildCheckoutUrl } = require('../../services/paymentGateways');
+const { convertForPayPal, getJmdPerUsdRate } = require('../../services/currencyConversion');
+const { quoteServicePrice, convertMoney, formatMoney } = require('../../services/partyPricing');
+const { getGateway, isLinkGateway, isReceiptGateway, isGatewayEnabled, buildCheckoutUrl, readGatewaySettings } = require('../../services/paymentGateways');
 const { ACTIVE_BOOKING_STATUSES_SQL, serviceOverlapsBlockedSlot, timeTextToMinutes } = require('../../services/bookingAvailabilityRules');
 
 const { ensureBookingInvoice } = require('../../services/bookingInvoices');
@@ -152,6 +153,19 @@ async function validateTenantAvailability(client, tenant, date, time, totalServi
     return { outsideHours };
 }
 
+// The amount a gateway charges when its currency differs from the service's. `shown` is added to
+// the booking response so the customer sees both figures.
+function chargeIn(amount, serviceCurrency, gatewayCurrency) {
+    if (serviceCurrency === gatewayCurrency) return { amount, currency: serviceCurrency, shown: {} };
+    const rate = getJmdPerUsdRate();
+    const converted = convertMoney(amount, serviceCurrency, gatewayCurrency, rate);
+    return {
+        amount: converted, currency: gatewayCurrency,
+        shown: { chargeAmount: converted, chargeCurrency: gatewayCurrency, jmdPerUsd: rate,
+                 chargeNote: `${formatMoney(amount, serviceCurrency)} is charged as ${formatMoney(converted, gatewayCurrency)} (J$${rate} = US$1).` }
+    };
+}
+
 // POST /api/v1/bookings — Create a new booking
 async function createBooking(req, res) {
     const { name, email, phone, date, time, notes, region, service_id, receipt_image, after_hours_request, whatsapp_opt_in, whatsapp_terms_version, terms_accepted } = req.body;
@@ -215,7 +229,11 @@ async function createBooking(req, res) {
             if (svcRes.rows.length === 0 || svcRes.rows[0].active === false) {
                 const err = new Error('Service not found.'); err.status = 404; throw err;
             }
-            const service = normalizeDepositConfig(svcRes.rows[0]);
+            const listedService = normalizeDepositConfig(svcRes.rows[0]);
+            // The price is always worked out here: by the number of people when the service is
+            // priced that way, otherwise the listed price. Deposits and checkout use this total.
+            const quote = quoteServicePrice(listedService, req.body.party_size);
+            const service = { ...listedService, price: quote.total, currency: quote.currency };
 
             // The current published questionnaire is authoritative; old pages cannot bypass required questions.
             const intakeForm = await formForService(client.query.bind(client), tenantId, service_id);
@@ -320,10 +338,10 @@ async function createBooking(req, res) {
             const whatsappStatus = await bookingWhatsAppStatus(tenantId, phone, whatsapp_opt_in, client.query.bind(client));
             const acceptedWhatsAppVersion = whatsapp_opt_in === true ? WHATSAPP_TERMS_VERSION : null;
             const bookingRes = await client.query(
-                `INSERT INTO bookings (tenant_id, service_id, name, email, phone, booking_date, booking_time, start_time, end_time, notes, region, status, payment_mode, expires_at, is_after_hours_request, after_hours_fee, service_price, service_currency, whatsapp_opt_in, whatsapp_status, terms_accepted_at, terms_version, booking_source, created_by_user_id, terms_acceptance_method, whatsapp_terms_accepted_at, whatsapp_terms_version)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), $21, $22, $23, $24, CASE WHEN $25::text IS NOT NULL THEN NOW() END, $25)
+                `INSERT INTO bookings (tenant_id, service_id, name, email, phone, booking_date, booking_time, start_time, end_time, notes, region, status, payment_mode, expires_at, is_after_hours_request, after_hours_fee, service_price, service_currency, whatsapp_opt_in, whatsapp_status, terms_accepted_at, terms_version, booking_source, created_by_user_id, terms_acceptance_method, whatsapp_terms_accepted_at, whatsapp_terms_version, party_size, pricing_note)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), $21, $22, $23, $24, CASE WHEN $25::text IS NOT NULL THEN NOW() END, $25, $26, $27)
                  RETURNING *`,
-                [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? Number(tenant.after_hours_fee || 0) : 0, Number(service.price || 0), service.currency || 'JMD', whatsappStatus === 'pending', whatsappStatus, BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online', acceptedWhatsAppVersion]
+                [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? convertMoney(Number(tenant.after_hours_fee || 0), 'JMD', quote.currency, getJmdPerUsdRate()) : 0, quote.total, quote.currency, whatsappStatus === 'pending', whatsappStatus, BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online', acceptedWhatsAppVersion, quote.partySize, quote.note]
             );
             const booking = bookingRes.rows[0];
             await saveSubmission(client, tenantId, booking.id, validatedIntake);
@@ -355,16 +373,23 @@ async function createBooking(req, res) {
                 } else if (isLinkGateway(paymentMode)) {
                     const reference = `BK-${String(booking.id).slice(0, 8).toUpperCase()}`;
                     const currency = String(service.currency || 'JMD').toUpperCase();
-                    checkoutUrl = buildCheckoutUrl(tenant, paymentMode, { amount: amountDue, currency, reference });
-                    paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, amount: amountDue, currency, reference };
+                    // A payment link charges in the currency it was set up in. When that differs from the
+                    // service, convert so a US$50 service is never sent to a JMD link as J$50.
+                    const linkCurrency = readGatewaySettings(tenant, paymentMode).currency || 'JMD';
+                    const charge = chargeIn(amountDue, currency, linkCurrency);
+                    checkoutUrl = buildCheckoutUrl(tenant, paymentMode, { amount: charge.amount, currency: charge.currency, reference });
+                    paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, amount: amountDue, currency, reference, ...charge.shown };
                     await client.query(`UPDATE booking_payments SET external_reference = $1 WHERE id = $2`, [reference, payment.id]);
                 } else if (isReceiptGateway(paymentMode)) {
-                    paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, amount: amountDue, currency: String(service.currency || 'JMD').toUpperCase() };
+                    const currency = String(service.currency || 'JMD').toUpperCase();
+                    // Lynk is a Jamaican wallet and only moves JMD.
+                    const charge = chargeIn(amountDue, currency, paymentMode === 'lynk' ? 'JMD' : currency);
+                    paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, amount: amountDue, currency, ...charge.shown };
                 }
             }
 
             await ensureBookingInvoice(booking, tenant, service, client.query.bind(client));
-            return { amountDue, currency: service.currency || 'JMD', booking, checkoutUrl, paypalConversion, bankInstructions, paymentGateway, service_name: service.name };
+            return { amountDue, currency: service.currency || 'JMD', partySize: quote.partySize, pricingNote: quote.note, booking, checkoutUrl, paypalConversion, bankInstructions, paymentGateway, service_name: service.name };
         });
 
         // 7. Enqueue Expiration Job if there is a hold

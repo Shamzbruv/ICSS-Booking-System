@@ -58,10 +58,11 @@ async function fakeQuery(sql, values = []) {
         return { rows: [{ ...booking }] };
     }
     if (sql.includes('INSERT INTO bookings')) {
-        const booking = { id: bookingId, tenant_id: values[0], name: values[2], email: values[3], phone: values[4], booking_date: values[5], booking_time: values[6], status: values[11], payment_mode: values[12], whatsapp_opt_in: values[18], whatsapp_status: values[19], booking_source: values[21], created_by_user_id: values[22], terms_acceptance_method: values[23], whatsapp_terms_version: values[24] };
+        const booking = { id: bookingId, tenant_id: values[0], name: values[2], email: values[3], phone: values[4], booking_date: values[5], booking_time: values[6], status: values[11], payment_mode: values[12], whatsapp_opt_in: values[18], whatsapp_status: values[19], booking_source: values[21], created_by_user_id: values[22], terms_acceptance_method: values[23], whatsapp_terms_version: values[24], after_hours_fee: values[15], service_price: values[16], service_currency: values[17], party_size: values[25], pricing_note: values[26] };
         state.records.push(booking); return { rows: [booking] };
     }
-    if (sql.includes('INSERT INTO booking_payments')) { state.payments.push({ provider: values[2], amount: values[4], status: 'pending' }); return { rows: [{ id: 'payment' }] }; }
+    if (sql.includes('INSERT INTO booking_payments')) { state.payments.push({ provider: values[2], amount: values[4], currency: values[5], status: 'pending' }); return { rows: [{ id: 'payment' }] }; }
+    if (sql.includes('SET external_reference')) return { rows: [] };
     if (sql.includes('INSERT INTO audit_log')) { state.audits.push(values); return { rows: [] }; }
     throw new Error(`Unexpected query: ${sql}`);
 }
@@ -78,7 +79,7 @@ stub('../server/services/bookingNotifications', { sendBookingConfirmationNotific
 stub('../server/services/calendarSync', { syncBookingWithExternal: async (tenant, booking) => { state.syncs.push(booking.status); } });
 const { signToken } = require('../server/middleware/auth');
 const app = express(); app.use(express.json());
-app.use((req, res, next) => { req.tenant = { id: tenantId, slug: 'mine', branding: { timezone: 'America/Jamaica' }, default_payment_mode: 'none', manual_payment_enabled: true, business_hours: state.hours }; next(); });
+app.use((req, res, next) => { req.tenant = { id: tenantId, slug: 'mine', branding: { timezone: 'America/Jamaica' }, default_payment_mode: 'none', manual_payment_enabled: true, business_hours: state.hours, ...state.tenantExtra }; next(); });
 app.use('/bookings', require('../server/routes/v1/bookings'));
 app.use('/availability', require('../server/routes/v1/availability'));
 app.use('/intake', require('../server/routes/v1/bookingIntake'));
@@ -181,7 +182,7 @@ test('offline required payment remains pending, and normal transfers still requi
     assert.equal(result.status, 201);
     assert.equal(result.data.booking.status, 'pending_payment');
     assert.equal(result.data.booking.payment_mode, 'in_person');
-    assert.deepEqual(state.payments, [{ provider: 'in_person', amount: 5000, status: 'pending' }]);
+    assert.deepEqual(state.payments, [{ provider: 'in_person', amount: 5000, currency: 'JMD', status: 'pending' }]);
     assert.equal(result.data.amountDue, 5000);
     state.service.payment_mode = 'manual';
     const normal = await post(payload());
@@ -336,4 +337,88 @@ test('public booking requires current intake, records answers privately, and sta
     assert.equal(result.status,200);
     assert.equal((await result.json()).intake.submission.answers[0].value,'Damaged door');
     assert.equal((await post(payload())).status,201,'phone booking may defer intake');
+});
+
+const airportRules = { type: 'party', unit: 'passengers', min: 1, max: 10, tiers: [
+    { from: 1, to: 3, price: 25, per: 'person' },
+    { from: 4, to: 6, price: 20, per: 'person' },
+    { from: 7, to: 10, price: 150, per: 'group' }
+] };
+
+test('group pricing: the server works out the price from the party size and ignores any price the page sends', async () => {
+    state.service = { ...state.service, currency: 'USD', price: 25, pricing_rules: airportRules, payment_requirement_type: 'full' };
+    const four = await post({ ...payload(), party_size: 4, payment_handling: 'in_person', price: 1, service_price: 1 });
+    assert.equal(four.status, 201);
+    assert.equal(four.data.amountDue, 80);
+    assert.equal(four.data.currency, 'USD');
+    assert.equal(four.data.pricingNote, '4 passengers × US$20');
+    assert.equal(state.records[0].service_price, 80);
+    assert.equal(state.records[0].service_currency, 'USD');
+    assert.equal(state.records[0].party_size, 4);
+    assert.deepEqual(state.payments.map(p => [p.amount, p.currency]), [[80, 'USD']]);
+    assert.equal(state.invoices[0].snapshot.servicePrice, 80);
+    assert.match(state.invoices[0].snapshot.service, /4 passengers × US\$20/);
+    assert.equal(state.invoices[0].snapshot.currency, 'USD');
+
+    reset(); state.service = { ...state.service, currency: 'USD', pricing_rules: airportRules, payment_requirement_type: 'deposit', deposit_type: 'percentage', deposit_amount: 50 };
+    const eight = await post({ ...payload(), party_size: 8, payment_handling: 'in_person' });
+    assert.equal(eight.status, 201);
+    assert.equal(eight.data.amountDue, 75, 'half of the US$150 group rate');
+    assert.equal(state.records[0].service_price, 150);
+});
+
+test('group pricing: a missing or out-of-range party size is refused before anything is saved', async () => {
+    state.service = { ...state.service, currency: 'USD', pricing_rules: airportRules };
+    for (const party_size of [undefined, 0, 11, 2.5, 'four']) {
+        const result = await post({ ...payload(), party_size });
+        assert.equal(result.status, 400, String(party_size));
+        assert.match(result.data.error, /between 1 and 10 passengers/);
+    }
+    assert.equal(state.records.length, 0);
+    const plain = await post({ ...payload(), party_size: 99 });
+    assert.equal(plain.status, 400);
+    state.service = { ...state.service, pricing_rules: null };
+    const flat = await post({ ...payload(), party_size: 99 });
+    assert.equal(flat.status, 201, 'party size is ignored when the service is not priced by people');
+    assert.equal(state.records[0].party_size, null);
+});
+
+test('a US$ service sent to a J$ payment link is converted, never charged as the same number in J$', async () => {
+    const previous = process.env.PAYPAL_JMD_PER_USD;
+    process.env.PAYPAL_JMD_PER_USD = '157';
+    try {
+        state.tenantExtra = { payment_settings: { gateways: { fygaro: { enabled: true, link: 'https://fygaro.com/en/pb/abc', amountParam: 'amount', referenceParam: 'client_note', currency: 'JMD' } } } };
+        state.service = { ...state.service, currency: 'USD', price: 50, payment_mode: 'fygaro', payment_requirement_type: 'full' };
+        const result = await post({ ...payload(), email: 'client@example.com' }, null, '/bookings');
+        assert.equal(result.status, 201);
+        const url = new URL(result.data.checkoutUrl);
+        assert.equal(url.searchParams.get('amount'), '7850.00');
+        assert.equal(result.data.paymentGateway.amount, 50);
+        assert.equal(result.data.paymentGateway.currency, 'USD');
+        assert.equal(result.data.paymentGateway.chargeAmount, 7850);
+        assert.equal(result.data.paymentGateway.chargeCurrency, 'JMD');
+        assert.match(result.data.paymentGateway.chargeNote, /US\$50 is charged as J\$7,850/);
+
+        reset();
+        state.tenantExtra = { payment_settings: { gateways: { fygaro: { enabled: true, link: 'https://fygaro.com/en/pb/abc', amountParam: 'amount', referenceParam: 'client_note', currency: 'USD' } } } };
+        state.service = { ...state.service, currency: 'USD', price: 50, payment_mode: 'fygaro', payment_requirement_type: 'full' };
+        const usdLink = await post({ ...payload(), email: 'client@example.com' }, null, '/bookings');
+        assert.equal(new URL(usdLink.data.checkoutUrl).searchParams.get('amount'), '50.00');
+        assert.equal(usdLink.data.paymentGateway.chargeCurrency, undefined);
+    } finally {
+        if (previous === undefined) delete process.env.PAYPAL_JMD_PER_USD; else process.env.PAYPAL_JMD_PER_USD = previous;
+        state.tenantExtra = undefined;
+    }
+});
+
+test('J$ amounts such as the after-hours fee convert to US$ at the platform rate', async () => {
+    const previous = process.env.PAYPAL_JMD_PER_USD;
+    process.env.PAYPAL_JMD_PER_USD = '160';
+    try {
+        const { convertMoney } = require('../server/services/partyPricing');
+        assert.equal(convertMoney(2000, 'JMD', 'USD', 160), 12.5);
+        assert.equal(convertMoney(2000, 'JMD', 'JMD', 160), 2000);
+    } finally {
+        if (previous === undefined) delete process.env.PAYPAL_JMD_PER_USD; else process.env.PAYPAL_JMD_PER_USD = previous;
+    }
 });

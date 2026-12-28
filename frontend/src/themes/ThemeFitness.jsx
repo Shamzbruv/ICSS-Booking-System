@@ -1,4 +1,5 @@
 import SharedBookingTheme from './SharedBookingTheme';
+import { servicePriceLabel } from '../utils/servicePricing';
 
 const instructors = [
   { label: 'Any coach' },
@@ -37,7 +38,7 @@ export default function ThemeFitness({ tenant, services }) {
           { name: 'injuries', label: 'Injuries or limitations', type: 'textarea', placeholder: 'Anything we should know before class?', noteLabel: 'Injuries' },
           { name: 'goals', label: 'Goals', type: 'textarea', placeholder: 'Strength, fat loss, recovery, endurance...', noteLabel: 'Goals' }
         ],
-        priceFormatter: (service) => Number(service?.price || 0) === 0 ? 'Free' : `$${Number(service.price).toLocaleString()}`,
+        priceFormatter: (service) => servicePriceLabel(service),
         summaryRows: ({ selectedOption, extraState }) => [
           { label: 'Coach', value: selectedOption?.label || 'Any coach' },
           { label: 'Level', value: extraState.fitnessLevel || '—' }

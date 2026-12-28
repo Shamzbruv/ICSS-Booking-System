@@ -3,6 +3,7 @@ import { useState } from 'react';
 import s from './TenantWebsite.module.css';
 import { HeroBackground, Lightbox, SmartImage } from './SiteMedia';
 import { isSafeMediaUrl, youtubeOrVimeoEmbed } from './siteSchema';
+import { servicePriceLabel } from '../utils/servicePricing';
 
 // These starter instructions can also be present in previously published sites.
 const TEMPLATE_SETUP_COPY = new Set([
@@ -35,9 +36,7 @@ function SectionHeading({ eyebrow, title, subtitle, align = 'center' }) {
 }
 
 function formatPrice(service) {
-  const price = Number(service.price || 0);
-  if (price === 0) return 'Free';
-  return `${service.currency || 'JMD'} ${price.toLocaleString()}`;
+  return servicePriceLabel(service);
 }
 
 function formatDuration(minutes) {

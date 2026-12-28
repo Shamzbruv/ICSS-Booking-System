@@ -2872,7 +2872,8 @@ td[data-label="When"] .link-action { display: flex; }
 .service-followup { min-width: 0; margin: 1.25rem 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
 .service-followup legend { padding: 0 7px; font-weight: 700; }
 .service-followup .page-subtitle { margin: 8px 0 12px; }
-.service-followup-toggle { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.service-followup-toggle { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 14px; color: var(--text); text-transform: none; letter-spacing: normal; cursor: pointer; }
+.service-followup-toggle input[type=checkbox] { flex: 0 0 auto; width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; }
 .service-followup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 10px; }
 .service-followup [hidden] { display: none !important; }
 .service-followup details { margin-top: 12px; }
@@ -2880,6 +2881,25 @@ td[data-label="When"] .link-action { display: flex; }
 .service-followup ul { padding-left: 22px; overflow-wrap: anywhere; }
 .service-followup-pagination { display: flex; gap: 8px; }
 .service-followup-badge { color: var(--primary); font-size: 12px; margin-top: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.price-with-currency { display: flex; gap: 8px; }
+.price-with-currency select { flex: 0 0 112px; }
+.price-with-currency input { flex: 1; min-width: 0; }
+.gp-head, .gp-row { display: grid; grid-template-columns: 1fr 1fr 1.3fr 2fr 40px; gap: 8px; align-items: center; }
+.gp-head { margin: 4px 0 6px; font-size: 12px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.gp-rows { display: grid; gap: 8px; margin-bottom: 10px; }
+.gp-cell { display: block; min-width: 0; margin: 0; }
+.gp-cell > span { display: none; }
+.gp-row .form-control { width: 100%; min-width: 0; padding: 8px 10px; }
+.gp-remove { height: 40px; padding: 0; justify-content: center; }
+@media (max-width: 640px) {
+  .gp-head { display: none; }
+  .gp-row { grid-template-columns: 1fr 1fr 40px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .gp-cell > span { display: block; margin-bottom: 4px; font-size: 11px; }
+  .gp-cell-price { grid-column: 1; grid-row: 2; }
+  .gp-cell-per { grid-column: 2 / span 2; grid-row: 2; }
+  .gp-remove { grid-column: 3; grid-row: 1; align-self: end; }
+}
 
 .practice-privacy[hidden], .practice-privacy [hidden] {
   display: none !important;

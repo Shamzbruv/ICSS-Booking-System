@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './SharedBookingTheme.module.css';
 import { api } from '../api';
 import BookingIntake, { prepareIntake } from './BookingIntake';
+import { currencyOf, formatMoney, partyRules, quoteServicePrice, servicePriceLabel, tierLines, unitSingular } from '../utils/servicePricing';
 
 function buildCalendarWindow(date, time, durationMinutes = 60) {
   const [h, m] = time.split(':').map(Number);
@@ -56,9 +57,14 @@ function googleCalUrl(serviceName, date, time, durationMinutes, tenantName, loca
 }
 
 function defaultPriceFormatter(service) {
-  if (!service) return '$0';
-  if (Number(service.price) === 0) return 'Free';
-  return `$${Number(service.price).toLocaleString()}`;
+  return servicePriceLabel(service);
+}
+
+// JMD <-> USD at the platform rate (JMD per US$1), rounded like the server.
+function convertMoney(amount, from, to, jmdPerUsd) {
+  if (from === to || !(Number(jmdPerUsd) > 0)) return Math.round(Number(amount || 0) * 100) / 100;
+  const value = from === 'USD' ? Number(amount) * jmdPerUsd : Number(amount) / jmdPerUsd;
+  return Math.round(value * 100) / 100;
 }
 
 function formatDisplayDate(dateString) {
@@ -136,7 +142,7 @@ function formatDuration(minutes) {
 function formatCurrency(amount, currency = 'JMD') {
   const numericAmount = Number(amount || 0);
   if (numericAmount === 0) return 'Free';
-  return `${currency} ${numericAmount.toLocaleString()}`;
+  return formatMoney(numericAmount, currency);
 }
 
 function normalizeDepositConfig(service) {
@@ -208,6 +214,13 @@ function resolvePaymentDetails(service, tenant) {
   const requiresReceipt = rawMode === 'manual' || gateway?.kind === 'receipt';
   const hasConfigurationIssue = collectNow && (!rawMode || rawMode === 'none' || !modeAvailable);
   const balanceLater = Math.max(0, Number(normalizedService.price || 0) - dueToday);
+  // A payment link or wallet may charge in a different currency from the service (Lynk is J$ only).
+  const serviceCurrency = currencyOf(normalizedService);
+  const rate = Number(tenant.jmd_per_usd);
+  const chargeCurrency = gateway?.currency && gateway.currency !== serviceCurrency && rate > 0 ? gateway.currency : serviceCurrency;
+  const dueLabel = chargeCurrency === serviceCurrency
+    ? formatCurrency(dueToday, serviceCurrency)
+    : `${formatMoney(convertMoney(dueToday, serviceCurrency, chargeCurrency, rate), chargeCurrency)} (${formatMoney(dueToday, serviceCurrency)} at J$${rate} = US$1)`;
 
   let summaryLabel = null;
   let calloutTitle = null;
@@ -227,10 +240,10 @@ function resolvePaymentDetails(service, tenant) {
       buttonLabel = requirement === 'deposit' ? 'Continue to PayPal Deposit' : 'Continue to PayPal';
     } else if (gateway?.kind === 'link' && modeAvailable) {
       calloutTitle = requirement === 'deposit' ? `${gatewayLabel} deposit required` : `Pay securely with ${gatewayLabel}`;
-      calloutCopy = gateway.instructions || `You'll continue to ${gatewayLabel}'s secure checkout to pay ${formatCurrency(dueToday, normalizedService.currency || 'JMD')}. Your booking reference is included automatically.`;
+      calloutCopy = gateway.instructions || `You'll continue to ${gatewayLabel}'s secure checkout to pay ${dueLabel}. Your booking reference is included automatically.`;
       buttonLabel = requirement === 'deposit' ? `Continue to ${gatewayLabel} Deposit` : `Continue to ${gatewayLabel}`;
     } else if (gateway?.kind === 'receipt' && modeAvailable) {
-      calloutTitle = `Pay ${formatCurrency(dueToday, normalizedService.currency || 'JMD')} with ${gatewayLabel}`;
+      calloutTitle = `Pay ${dueLabel} with ${gatewayLabel}`;
       calloutCopy = gateway.instructions || `Send the payment to ${gateway.handle}${gateway.accountName ? ` (${gateway.accountName})` : ''} in the ${gatewayLabel} app, then upload the confirmation screenshot below.`;
       buttonLabel = requirement === 'deposit' ? 'Submit Deposit' : 'Submit Payment Proof';
     } else {
@@ -435,6 +448,21 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
 
   const pickInitialService = () => services.find((service) => service.id === tenant.preselectServiceId) || services[0] || null;
   const [selectedService, setSelectedService] = useState(pickInitialService);
+  // Group pricing: how many people, per service (starts at the service's minimum).
+  const [partySizes, setPartySizes] = useState({});
+  const [partyDraft, setPartyDraft] = useState(null);
+  const groupRules = partyRules(selectedService);
+  const partySize = groupRules ? (partySizes[selectedService.id] ?? groupRules.min) : null;
+  const setPartySize = (value) => {
+    if (!groupRules) return;
+    const next = Math.min(groupRules.max, Math.max(groupRules.min, Math.round(Number(value) || groupRules.min)));
+    setPartySizes((previous) => ({ ...previous, [selectedService.id]: next }));
+  };
+  const quote = selectedService ? quoteServicePrice(selectedService, partySize) : null;
+  // The service with its price for this booking (the group total when priced by people).
+  // Totals, deposits and theme summaries use it; the server works the same price out again.
+  const pricedService = selectedService && quote ? { ...selectedService, price: quote.total } : selectedService;
+  const serviceCurrency = currencyOf(selectedService);
   const intakeForm = !theme.privacyNotice && !isDemo ? selectedService?.intake_form : null;
   const intakeKey = selectedService?.id + ':' + intakeForm?.version;
   const [intakeDraft, setIntakeDraft] = useState({ key: '', answers: {} });
@@ -584,13 +612,15 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
 
   const selectedAddonItems = addonItems.filter((item) => selectedAddons.has(item.id));
   const priceFormatter = theme.priceFormatter || defaultPriceFormatter;
-  const baseTotal = selectedService ? Number(selectedService.price || 0) : 0;
+  const baseTotal = pricedService ? Number(pricedService.price || 0) : 0;
   const addonsTotal = selectedAddonItems.reduce((sum, item) => sum + Number(item.price || 0), 0);
   const normalTotal = theme.calculateTotal
-    ? theme.calculateTotal({ selectedService, selectedAddonItems, addonItems, extraState })
+    ? theme.calculateTotal({ selectedService: pricedService, selectedAddonItems, addonItems, extraState })
     : baseTotal + addonsTotal;
-  const totalAmount = normalTotal + (isAfterHoursRequest ? Number(afterHours.fee || 0) : 0);
-  const paymentDetails = resolvePaymentDetails(selectedService, tenant);
+  // The after-hours fee is set in J$; a US$ service shows (and the server stores) it in US$.
+  const afterHoursFee = convertMoney(afterHours.fee || 0, 'JMD', serviceCurrency, Number(tenant.jmd_per_usd));
+  const totalAmount = normalTotal + (isAfterHoursRequest ? afterHoursFee : 0);
+  const paymentDetails = resolvePaymentDetails(pricedService, tenant);
   const needsReceipt = paymentDetails.collectNow && paymentDetails.requiresReceipt && !paymentDetails.hasConfigurationIssue;
 
   const handleExtraFieldChange = (nameToSet, value) => {
@@ -671,6 +701,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
       const intake = await prepareIntake(intakeForm, intakeAnswers);
       const res = await api.publicCreateBooking(tenant.slug, {
         service_id: selectedService.id,
+        party_size: groupRules ? partySize : undefined,
         intake,
         date: selectedDate,
         time: selectedTime,
@@ -688,7 +719,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
       setTermsAccepted(false);
       setWhatsappOptIn(false);
       const appointment = {
-        service: selectedService.name,
+        service: quote?.note ? `${selectedService.name} (${quote.note})` : selectedService.name,
         date: selectedDate,
         time: selectedTime,
         duration: selectedService.duration_minutes,
@@ -696,12 +727,14 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
       };
 
       if (res.checkoutUrl && res.paymentGateway && res.paymentGateway.key !== 'paypal') {
-        const gatewayAmount = formatCurrency(res.paymentGateway.amount, res.paymentGateway.currency);
+        const gatewayAmount = res.paymentGateway.chargeCurrency
+          ? formatCurrency(res.paymentGateway.chargeAmount, res.paymentGateway.chargeCurrency)
+          : formatCurrency(res.paymentGateway.amount, res.paymentGateway.currency);
         setConfirmModal({
           ...appointment,
           status: 'pending_payment',
           title: `Continue to ${res.paymentGateway.label}`,
-          text: `Pay ${gatewayAmount} on ${res.paymentGateway.label}'s secure checkout. If the amount isn't filled in, enter it exactly and use reference ${res.paymentGateway.reference}. Your booking stays pending until the business verifies the payment.`,
+          text: `${res.paymentGateway.chargeNote ? `${res.paymentGateway.chargeNote} ` : ''}Pay ${gatewayAmount} on ${res.paymentGateway.label}'s secure checkout. If the amount isn't filled in, enter it exactly and use reference ${res.paymentGateway.reference}. Your booking stays pending until the business verifies the payment.`,
           checkoutUrl: res.checkoutUrl,
           gatewayLabel: res.paymentGateway.label,
           paypalAmount: gatewayAmount,
@@ -711,8 +744,8 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
         const conversion = res.paypalConversion;
         const source = conversion
           ? formatCurrency(conversion.sourceAmount, conversion.sourceCurrency)
-          : formatCurrency(paymentDetails.dueToday, selectedService.currency || 'JMD');
-        const usd = conversion ? `USD $${Number(conversion.usdAmount).toFixed(2)}` : 'the USD amount shown';
+          : formatCurrency(paymentDetails.dueToday, serviceCurrency);
+        const usd = conversion ? formatMoney(conversion.usdAmount, 'USD') : 'the USD amount shown';
         setConfirmModal({
           ...appointment,
           status: 'pending_payment',
@@ -748,7 +781,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
 
   const summaryRows = theme.summaryRows
     ? theme.summaryRows({
-        selectedService,
+        selectedService: pricedService,
         selectedDate,
         selectedTime,
         selectedOption,
@@ -829,6 +862,40 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                 {services.length === 0 && <p className={styles.helperText}>{theme.emptyServicesText || 'No services are currently available.'}</p>}
               </div>
 
+              {groupRules && quote && (
+                <div className={styles.block}>
+                  <label className={styles.blockLabel} htmlFor="booking-party-size">How many {groupRules.unit}?</label>
+                  <div className={styles.partyPicker}>
+                    <button type="button" className={styles.partyStep} onClick={() => setPartySize(partySize - 1)} disabled={partySize <= groupRules.min} aria-label={`One less ${unitSingular(groupRules.unit)}`}>−</button>
+                    <input
+                      id="booking-party-size"
+                      type="number"
+                      inputMode="numeric"
+                      min={groupRules.min}
+                      max={groupRules.max}
+                      value={partyDraft ?? partySize}
+                      onChange={(e) => {
+                        setPartyDraft(e.target.value);
+                        const typed = Number(e.target.value);
+                        if (Number.isInteger(typed) && typed >= groupRules.min && typed <= groupRules.max) setPartySize(typed);
+                      }}
+                      onBlur={() => { if (partyDraft !== null) setPartySize(partyDraft); setPartyDraft(null); }}
+                      className={styles.partyInput}
+                    />
+                    <button type="button" className={styles.partyStep} onClick={() => setPartySize(partySize + 1)} disabled={partySize >= groupRules.max} aria-label={`One more ${unitSingular(groupRules.unit)}`}>+</button>
+                    <div className={styles.partyTotal} aria-live="polite">
+                      <strong>{formatMoney(quote.total, serviceCurrency)}</strong>
+                      <span>{quote.per === 'person' ? quote.note : `Group rate for ${quote.partySize} ${quote.partySize === 1 ? unitSingular(groupRules.unit) : groupRules.unit}`}</span>
+                    </div>
+                  </div>
+                  {groupRules.tiers.length > 1 && (
+                    <ul className={styles.partyTiers}>
+                      {tierLines(selectedService).map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  )}
+                </div>
+              )}
+
               {addonItems.length > 0 && (
                 <div className={styles.block}>
                   <div className={styles.blockLabel}>{theme.addons?.title || 'Add-ons'}</div>
@@ -844,7 +911,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                           <strong>{item.name}</strong>
                           {item.description && <span>{item.description}</span>}
                         </div>
-                        <em>{item.price === 0 ? 'Included' : `$${Number(item.price).toLocaleString()}`}</em>
+                        <em>{item.price === 0 ? 'Included' : formatMoney(item.price, serviceCurrency)}</em>
                       </button>
                     ))}
                   </div>
@@ -905,7 +972,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                   <div className={styles.afterHoursRequest}>
                     <div>
                       <strong>Need a time outside business hours?</strong>
-                      <p>Request a custom time. The business will review it before confirming.{Number(afterHours.fee || 0) > 0 ? ` An additional ${formatCurrency(afterHours.fee, selectedService?.currency || 'JMD')} applies if approved.` : ''}</p>
+                      <p>Request a custom time. The business will review it before confirming.{afterHoursFee > 0 ? ` An additional ${formatCurrency(afterHoursFee, serviceCurrency)} applies if approved.` : ''}</p>
                     </div>
                     <input
                       type="time"
@@ -1008,6 +1075,12 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                     <span>{theme.summaryServiceLabel || 'Service'}</span>
                     <strong>{selectedService ? selectedService.name : '—'}</strong>
                   </div>
+                  {quote?.note && (
+                    <div className={styles.summaryRow}>
+                      <span>{groupRules.unit.charAt(0).toUpperCase() + groupRules.unit.slice(1)}</span>
+                      <strong>{quote.note}</strong>
+                    </div>
+                  )}
                   <div className={styles.summaryRow}>
                     <span>{theme.summaryDateLabel || 'Date & time'}</span>
                     <strong>{formatDisplayDate(selectedDate)} at {formatDisplayTime(selectedTime)}</strong>
@@ -1021,24 +1094,24 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                   {isAfterHoursRequest && (
                     <div className={styles.summaryRow}>
                       <span>After-hours request fee</span>
-                      <strong>{formatCurrency(afterHours.fee || 0, selectedService?.currency || 'JMD')}</strong>
+                      <strong>{formatCurrency(afterHoursFee, serviceCurrency)}</strong>
                     </div>
                   )}
                   {paymentDetails.collectNow && (
                     <div className={styles.summaryRow}>
                       <span>{paymentDetails.summaryLabel}</span>
-                      <strong>{formatCurrency(paymentDetails.dueToday, selectedService?.currency || 'JMD')}</strong>
+                      <strong>{formatCurrency(paymentDetails.dueToday, serviceCurrency)}</strong>
                     </div>
                   )}
                   {paymentDetails.collectNow && paymentDetails.requirement === 'deposit' && paymentDetails.balanceLater > 0 && (
                     <div className={styles.summaryRow}>
                       <span>Remaining later</span>
-                      <strong>{formatCurrency(paymentDetails.balanceLater, selectedService?.currency || 'JMD')}</strong>
+                      <strong>{formatCurrency(paymentDetails.balanceLater, serviceCurrency)}</strong>
                     </div>
                   )}
                   <div className={`${styles.summaryRow} ${styles.totalRow}`}>
                     <span>{theme.totalLabel || 'Total'}</span>
-                    <strong>{theme.totalFormatter ? theme.totalFormatter(totalAmount, selectedService) : `$${Number(totalAmount).toLocaleString()}`}</strong>
+                    <strong>{theme.totalFormatter ? theme.totalFormatter(totalAmount, pricedService) : formatMoney(totalAmount, serviceCurrency)}</strong>
                   </div>
                 </div>
 

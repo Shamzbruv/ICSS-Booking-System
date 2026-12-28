@@ -10,15 +10,43 @@
         let services = [], requestVersion = 0, busy = false, completed = false;
         let whatsappTermsVersion = null;
         const option = (text, value = '') => new Option(text, value);
+        const money = (amount, currency) => `${currency === 'USD' ? 'US$' : 'J$'}${Number(amount || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+        const rulesOf = service => (service?.pricing_rules?.type === 'party' ? service.pricing_rules : null);
+        // Mirrors server/services/partyPricing.js; the server works the price out again.
+        function quote(service) {
+            const rules = rulesOf(service);
+            if (!rules) return { total: Number(service.price || 0) };
+            const size = Number(el('callerPartySize').value);
+            const tier = rules.tiers.find(t => size >= t.from && size <= t.to);
+            if (!Number.isInteger(size) || !tier) return null;
+            return { total: tier.per === 'person' ? tier.price * size : tier.price, size, tier, rules };
+        }
+        function partyField() {
+            const service = services.find(item => item.id === serviceInput.value);
+            const rules = rulesOf(service);
+            el('callerPartyGroup').hidden = !rules;
+            el('callerPartySize').required = Boolean(rules);
+            if (!rules) return;
+            el('callerPartyLabel').textContent = `Number of ${rules.unit}`;
+            el('callerPartySize').min = rules.min; el('callerPartySize').max = rules.max;
+            if (!el('callerPartySize').value) el('callerPartySize').value = rules.min;
+            const q = quote(service);
+            el('callerPartyHint').textContent = q
+                ? `Price: ${q.tier.per === 'person' ? `${q.size} × ${money(q.tier.price, service.currency)} = ` : 'Group rate: '}${money(q.total, service.currency)}`
+                : `Enter ${rules.min}–${rules.max} ${rules.unit}.`;
+        }
         function paymentHint() {
             const service = services.find(item => item.id === serviceInput.value);
+            partyField();
             if (!service) return;
-            const amount = Number(service.price || 0);
+            const q = quote(service);
+            if (!q) { el('callerPaymentHint').textContent = ''; return; }
+            const amount = Number(q.total || 0);
             const requirement = service.payment_requirement_type || 'none';
             const due = requirement === 'full' ? amount : requirement === 'deposit'
                 ? Math.min(amount, service.deposit_type === 'fixed' ? Number(service.deposit_amount || 0) : amount * Number(service.deposit_amount || 0) / 100) : 0;
             el('callerPaymentHint').textContent = due > 0
-                ? `Required payment: ${service.currency || 'JMD'} ${due.toLocaleString()}. ${el('callerPayment').value === 'in_person' ? 'Booking stays pending until payment is received and verified.' : 'The normal checkout or receipt rules apply.'}`
+                ? `Required payment: ${money(due, service.currency)}. ${el('callerPayment').value === 'in_person' ? 'Booking stays pending until payment is received and verified.' : 'The normal checkout or receipt rules apply.'}`
                 : 'No payment is required to reserve this appointment.';
         }
         async function loadTimes() {
@@ -48,6 +76,7 @@
         serviceInput.addEventListener('change', loadTimes);
         dateInput.addEventListener('change', loadTimes);
         el('callerPayment').addEventListener('change', paymentHint);
+        el('callerPartySize').addEventListener('input', paymentHint);
         el('callerPhone').addEventListener('input', () => { el('callerWhatsApp').checked = false; });
         el('callerReset').addEventListener('click', () => {
             if (busy) return;
@@ -69,7 +98,8 @@
                 }) : null;
                 const data = await apiFetch('/api/v1/bookings/assisted', { method: 'POST', body: {
                     name: el('callerName').value.trim(), phone: el('callerPhone').value.trim(), email: el('callerEmail').value.trim(),
-                    service_id: serviceInput.value, date: dateInput.value, time: timeInput.value, notes: el('callerNotes').value.trim(),
+                    service_id: serviceInput.value, date: dateInput.value,
+                    party_size: el('callerPartyGroup').hidden ? undefined : Number(el('callerPartySize').value), time: timeInput.value, notes: el('callerNotes').value.trim(),
                     payment_handling: el('callerPayment').value, verbal_consent: el('callerConsent').checked, terms_accepted: el('callerConsent').checked,
                     whatsapp_opt_in: el('callerWhatsApp').checked,
                     whatsapp_terms_version: el('callerWhatsApp').checked ? whatsappTermsVersion : undefined,
@@ -80,7 +110,8 @@
                 result.textContent = `Booking recorded for ${booking.name}. Reference: ${String(booking.id).slice(0, 8).toUpperCase()}. ${booking.booking_date} at ${String(booking.booking_time).slice(0, 5)}. Status: ${booking.status.replaceAll('_', ' ')}.`;
                 if (booking.whatsapp_status === 'pending') result.appendChild(document.createTextNode(' WhatsApp updates requested for this booking.'));
                 if (booking.whatsapp_status === 'unavailable') result.appendChild(document.createTextNode(' WhatsApp updates are unavailable for this booking.'));
-                if (data.amountDue > 0) result.appendChild(document.createTextNode(` Required payment: ${data.currency} ${Number(data.amountDue).toLocaleString()}.`));
+                if (data.pricingNote) result.appendChild(document.createTextNode(` ${data.pricingNote}.`));
+                if (data.amountDue > 0) result.appendChild(document.createTextNode(` Required payment: ${money(data.amountDue, data.currency)}.`));
                 if (data.checkoutUrl && /^https?:$/.test(new URL(data.checkoutUrl, location.origin).protocol)) {
                     const link = document.createElement('a'); link.href = data.checkoutUrl; link.textContent = ' Open customer payment link'; link.target = '_blank'; link.rel = 'noreferrer'; result.appendChild(link);
                 }

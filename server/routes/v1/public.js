@@ -4,6 +4,7 @@
  * Used by the customer-facing booking widget.
  */
 
+const { getJmdPerUsdRate } = require('../../services/currencyConversion');
 const express = require('express');
 const router  = express.Router();
 const { query } = require('../../db/connection');
@@ -83,6 +84,8 @@ router.get('/tenant', async (req, res) => {
         after_hours_fee: Number(after_hours_fee || 0)
         ,paypal_payments_enabled: Boolean(paypal_payments_enabled)
         ,payment_gateways: publicGatewaySummary(req.tenant)
+        // Shown when a service and its payment method use different currencies (e.g. US$ price, Lynk in J$).
+        ,jmd_per_usd: getJmdPerUsdRate()
         ,themeKey: themeKeyForName(themeSlug)
         // Published website only — drafts are delivered to the builder preview via postMessage.
         ,site: req.tenant.site_config || null
@@ -97,7 +100,7 @@ router.get('/tenant', async (req, res) => {
 router.get('/services', async (req, res) => {
     try {
         const result = await query(
-            `SELECT id, name, description, image_url, duration_minutes, buffer_time_minutes, price, currency,
+            `SELECT id, name, description, image_url, duration_minutes, buffer_time_minutes, price, currency, pricing_rules,
                     payment_mode, payment_requirement_type, deposit_type, deposit_amount,
                     (SELECT f.definition FROM booking_intake_forms f
                      WHERE f.tenant_id=services.tenant_id AND f.scope IN ('all',services.id::text)

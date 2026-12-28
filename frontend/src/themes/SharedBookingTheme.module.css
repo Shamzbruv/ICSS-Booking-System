@@ -870,3 +870,72 @@
 .timeChip:disabled { opacity: 0.65; cursor: not-allowed; border-style: dashed; }
 .timeChip { display: flex; flex-direction: column; gap: 4px; }
 .timeChip small { display: block; font-size: 10px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; max-width: 180px; }
+
+/* Group pricing: number of people picker */
+.partyPicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.partyStep {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--theme-card-border);
+  background: var(--theme-card-bg);
+  color: var(--theme-text-main);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.partyStep:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.partyInput {
+  width: 72px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--theme-input-border);
+  background: var(--theme-input-bg);
+  color: var(--theme-text-main);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.partyTotal {
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  text-align: right;
+  min-width: 0;
+}
+
+.partyTotal strong {
+  font-size: 20px;
+  color: var(--theme-text-main);
+}
+
+.partyTotal span,
+.partyTiers {
+  color: var(--theme-text-muted);
+  font-size: 13px;
+}
+
+.partyTiers {
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+
+@media (max-width: 480px) {
+  .partyTotal {
+    margin-left: 0;
+    width: 100%;
+    text-align: left;
+  }
+}

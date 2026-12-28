@@ -106,8 +106,15 @@
                     <input type="text" id="svc_name" class="form-control" required placeholder="e.g. Soft Glam Makeup">
                 </div>
                 <div class="form-group">
-                    <label>Price</label>
-                    <input type="number" id="svc_price" class="form-control" required placeholder="0" min="0" step="0.01">
+                    <label for="svc_price">Price</label>
+                    <div class="price-with-currency">
+                        <select id="svc_currency" class="form-control" aria-label="Currency">
+                            <option value="JMD">J$ JMD</option>
+                            <option value="USD">US$ USD</option>
+                        </select>
+                        <input type="number" id="svc_price" class="form-control" required placeholder="0" min="0" step="0.01">
+                    </div>
+                    <small id="svc_price_hint" style="color:var(--text-dim);display:block;margin-top:6px;" hidden>Set by the group prices below.</small>
                 </div>
                 <div class="form-group">
                     <label>Duration</label>
@@ -172,6 +179,22 @@
                     <input type="number" id="svc_deposit_amount" class="form-control" value="0" min="0" step="0.01">
                 </div>
             </div>
+            <fieldset class="service-followup group-pricing">
+                <legend>Price by number of people</legend>
+                <label class="service-followup-toggle"><input type="checkbox" id="gp_enabled"> Charge by group size</label>
+                <p class="page-subtitle">For airport transfers, tours, classes or anything priced per head. Customers choose how many people when they book, and the price is worked out for them. Deposits and payment links use that total.</p>
+                <div id="gp_fields" hidden>
+                    <div class="form-group">
+                        <label for="gp_unit">What are you counting?</label>
+                        <input type="text" id="gp_unit" class="form-control" maxlength="24" value="people" placeholder="people, passengers, guests">
+                    </div>
+                    <div class="gp-head" aria-hidden="true"><span>From</span><span>To</span><span>Price</span><span>Charged</span><span></span></div>
+                    <div id="gp_rows" class="gp-rows"></div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="gp_add">+ Add tier</button>
+                    <p id="gp_preview" class="page-subtitle" aria-live="polite"></p>
+                    <p id="gp_error" role="alert" style="color:var(--danger);margin:0;"></p>
+                </div>
+            </fieldset>
             <div class="form-group" style="margin-top: 1rem;">
                 <label>Description</label>
                 <textarea id="svc_description" class="form-control" rows="3" placeholder="Short description of this service..."></textarea>
@@ -229,6 +252,7 @@
 <script src="/js/mobile-navigation.js"></script>
 <script src="/js/page-help.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/groupPricing.js"></script>
 <script src="js/notifications.js" defer></script>
 <script>
     const PAYMENT_MODE_LABELS = { tenant_default: 'Business default', none: 'No payment', paypal: 'PayPal', fygaro: 'Fygaro', easypay: 'EasyPay', fac: 'FAC / PowerTranz', lynk: 'Lynk', manual: 'Bank transfer', in_person: 'In person' };
@@ -430,7 +454,7 @@
             if (depositType === 'percentage') {
                 return `Deposit (${depositAmount}%)`;
             }
-            return `Deposit (${escHtml(service.currency || 'JMD')} ${depositAmount.toLocaleString()})`;
+            return `Deposit (${GroupPricing.money(depositAmount, service.currency === 'USD' ? 'USD' : 'JMD')})`;
         }
         if (service.payment_requirement_type === 'full') {
             return 'Full payment';
@@ -477,7 +501,7 @@
                         </div>
                     </td>
                     <td data-label="Duration" style="padding: 1rem;">${formatDuration(svc.duration_minutes)}${svc.buffer_time_minutes > 0 ? ` + ${formatDuration(svc.buffer_time_minutes)} buffer` : ''}</td>
-                    <td data-label="Price" style="padding: 1rem;">${escHtml(svc.currency || 'JMD')} ${Number(svc.price).toLocaleString()}</td>
+                    <td data-label="Price" style="padding: 1rem;">${GroupPricing.priceLabel(svc)}</td>
                     <td data-label="Payment" style="padding: 1rem;"><span class="badge ${svc.payment_mode && svc.payment_mode !== 'tenant_default' ? 'badge-reviewed' : 'badge-default'}">${escHtml(PAYMENT_MODE_LABELS[svc.payment_mode || 'tenant_default'] || svc.payment_mode)}</span></td>
                     <td data-label="Deposit" style="padding: 1rem;">${formatDepositRule(svc)}</td>
                     <td style="padding: 1rem;">
@@ -569,6 +593,7 @@
     function showCreateModal() {
         document.getElementById('serviceForm').reset();
         loadFollowupForm();
+        GroupPricing.load(null);
         document.getElementById('serviceId').value = '';
         document.getElementById('modalTitle').textContent = 'Add Service';
         document.getElementById('svc_duration_h').value = '60'; // default 1hr
@@ -611,6 +636,7 @@
             setServiceImageStatus(service.image_url ? 'Existing service image loaded.' : '');
 
             loadFollowupForm(service);
+            GroupPricing.load(service);
             document.getElementById('modalTitle').textContent = 'Edit Service';
             document.getElementById('serviceModal').classList.add('open');
         } catch (err) {
@@ -630,9 +656,13 @@
 
     async function saveService() {
         const id = document.getElementById('serviceId').value;
+        let pricingRules;
+        try { pricingRules = GroupPricing.read(); } catch (err) { alert(err.message); return; }
         const payload = {
             name:                     document.getElementById('svc_name').value.trim(),
             price:                    parseFloat(document.getElementById('svc_price').value) || 0,
+            currency:                 document.getElementById('svc_currency').value,
+            pricing_rules:            pricingRules,
             image_url:                document.getElementById('svc_image_url').value.trim() || null,
             duration_minutes:         (parseInt(document.getElementById('svc_duration_h').value)||0) + (parseInt(document.getElementById('svc_duration_m').value)||0),
             buffer_time_minutes:      parseInt(document.getElementById('svc_buffer').value) || 0,
