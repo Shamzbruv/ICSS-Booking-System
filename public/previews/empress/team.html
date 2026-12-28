@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-JM">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="theme-color" content="#f8f7f1">
+  <title>Team Demo | Empress Legitimate Cleaning Services</title>
+  <link rel="stylesheet" href="./preview.css?v=2">
+  <script type="module" src="./team.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="header">
+    <div class="wrap header-inner">
+      <a href="../empress-legitimate-cleaning-services.html" class="wordmark" aria-label="Empress Legitimate Cleaning Services, home"><span class="wordmark-name">Empress<span aria-hidden="true">.</span></span><span class="wordmark-line">Legitimate Cleaning Services</span></a>
+      <a class="link-button" href="../empress-legitimate-cleaning-services.html"><span class="arrow back" aria-hidden="true"></span> Back to website</a>
+    </div>
+  </header>
+  <main class="wrap flow-page" id="main" tabindex="-1">
+    <div class="flow-heading">
+      <p class="overline"><span class="dot" aria-hidden="true"></span> Empress team demo</p>
+      <h1>Cleaning requests</h1>
+      <p>See the property details, preferred date and notes exactly as the customer submitted them.</p>
+    </div>
+    <div class="flow-layout">
+      <div class="flow-card flow-content">
+      <p class="notice">Sample requests and status changes stay in this browser.</p>
+      <div class="inbox" id="inbox">
+        <div class="inbox-head"><h2 id="inbox-title" tabindex="-1">Request inbox</h2><span class="count" id="count"></span></div>
+        <div id="requests" class="requests"></div>
+        <div class="empty" id="empty" hidden><p>Your inbox is empty.</p><a class="button primary" href="./booking.html?example=two-bedroom">Try a sample request <span class="arrow" aria-hidden="true"></span></a></div>
+      </div>
+      <section class="team-detail" id="team-detail" aria-labelledby="request-title" hidden>
+        <button type="button" class="link-button" id="back-inbox"><span class="arrow back" aria-hidden="true"></span> Back to requests</button>
+        <p class="request-ref" id="team-ref"></p>
+        <div class="detail-head"><h2 id="request-title" tabindex="-1">General Cleaning</h2><span class="badge" id="team-badge"></span></div>
+        <dl class="data-grid detail-grid" id="team-data"></dl>
+        <label for="status">Request status <select id="status"></select></label>
+      </section>
+      <p class="error" id="team-error" role="alert" hidden></p>
+      <p class="team-status" id="team-status" role="status" aria-live="polite"></p>
+      <div class="reset-area">
+        <button type="button" class="link-button" id="reset">Reset Demo</button>
+        <div class="reset-confirm" id="reset-confirm" hidden><p>Clear the sample requests and changes saved in this browser?</p><div class="actions between"><button class="button outline" type="button" id="cancel-reset">Cancel</button><button class="button primary" type="button" id="confirm-reset">Clear demo data</button></div></div>
+      </div>
+      </div>
+      <aside class="booking-aside team-aside" aria-label="Request statuses">
+        <div class="aside-copy">
+          <p class="overline">Request progress</p>
+          <h2>From request to visit</h2>
+          <dl class="status-guide"><div><dt>New</dt><dd>The customer has sent a request.</dd></div><div><dt>Contacted</dt><dd>The team has followed up about the request.</dd></div><div><dt>Confirmed</dt><dd>The team has agreed on the visit details with the customer.</dd></div><div><dt>Completed</dt><dd>The cleaning visit has taken place.</dd></div></dl>
+          <a class="link-button" href="./booking.html">Go to the booking page <span class="arrow" aria-hidden="true"></span></a>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner">
+    <p>Empress Legitimate Cleaning Services <span aria-hidden="true">·</span> ICSS Bookings demo</p>
+    <div class="footer-controls"><a class="link-button" href="./booking.html">Open booking page <span class="arrow" aria-hidden="true"></span></a><button type="button" class="link-button" id="motion-toggle" aria-pressed="false">Reduce motion</button></div>
+  </div></footer>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en-JM">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="theme-color" content="#f8f7f1">
+  <title>Request General Cleaning | Empress Legitimate Cleaning Services</title>
+  <link rel="stylesheet" href="./preview.css?v=2">
+  <script type="module" src="./booking.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="header">
+    <div class="wrap header-inner">
+      <a href="../empress-legitimate-cleaning-services.html" class="wordmark" aria-label="Empress Legitimate Cleaning Services, home"><span class="wordmark-name">Empress<span aria-hidden="true">.</span></span><span class="wordmark-line">Legitimate Cleaning Services</span></a>
+      <a class="link-button" href="../empress-legitimate-cleaning-services.html"><span class="arrow back" aria-hidden="true"></span> Back to website</a>
+    </div>
+  </header>
+  <main class="wrap flow-page" id="main" tabindex="-1">
+    <div class="flow-heading">
+      <p class="overline"><span class="dot" aria-hidden="true"></span> Customer booking demo</p>
+      <h1>Request General Cleaning</h1>
+      <p>Tell us what needs cleaning and when you’d like the team to visit. You’ll be able to review the request before you send it.</p>
+    </div>
+    <div class="flow-layout">
+      <div class="flow-card flow-content" id="booking-card">
+      <ol class="progress" id="progress" aria-label="Request progress"><li aria-current="step">1. Space</li><li>2. Date</li><li>3. Review</li></ol>
+      <noscript><p class="notice">Turn on JavaScript to try the interactive booking demo.</p></noscript>
+      <form id="request-form" autocomplete="off">
+        <section data-step="0" aria-labelledby="space-title">
+          <h2 id="space-title" tabindex="-1">Tell us about the space</h2><p class="step-intro">Share the type of property, the rooms you’d like cleaned and any areas that need extra attention.</p>
+          <button class="button sample" type="button" id="sample">Try with sample details <span class="arrow diagonal" aria-hidden="true"></span></button>
+          <p class="hint">Use fictional details. This demo saves requests in this browser.</p>
+          <div class="fields">
+            <label for="property">Property type <select id="property" required><option value="">Choose a type</option><option>House</option><option>Apartment</option><option>Townhouse</option><option>Office</option><option>Other</option></select></label>
+            <label for="size">Approximate size or room count <input type="text" id="size" required maxlength="60" placeholder="e.g. Two bedrooms"></label>
+          </div>
+          <label for="area">Parish or general area <input type="text" id="area" required maxlength="60" placeholder="e.g. St. Andrew" aria-describedby="area-help"></label>
+          <p class="hint" id="area-help">A parish or general area is enough for the demo.</p>
+          <fieldset id="area-choices"><legend>Areas that need attention</legend><div class="check-grid" id="room-choices"></div><p class="error" id="room-error" role="alert" hidden>Choose at least one area.</p></fieldset>
+          <label for="notes">Special instructions <span class="optional">(optional)</span><textarea id="notes" rows="2" maxlength="300" placeholder="e.g. Please give the kitchen counters extra attention."></textarea></label>
+          <div class="actions"><button class="button primary" type="submit">Continue to date <span class="arrow" aria-hidden="true"></span></button></div>
+        </section>
+        <section data-step="1" aria-labelledby="date-title" hidden>
+          <h2 id="date-title" tabindex="-1">Choose your preferred date</h2>
+          <p class="hint">These are sample options in Jamaica time. The team would confirm availability.</p>
+          <div class="fields">
+            <label for="date">Preferred date <select id="date" required><option value="">Choose a sample date</option></select></label>
+            <label for="time">Time window <select id="time" required><option value="">Choose a sample time</option></select></label>
+          </div>
+          <details class="secondary" id="alternate"><summary>Include a second choice <span class="optional">(optional)</span></summary>
+            <div class="fields">
+              <label for="second-date">Second date <select id="second-date"><option value="">Choose a sample date</option></select></label>
+              <label for="second-time">Second time window <select id="second-time"><option value="">Choose a sample time</option></select></label>
+            </div>
+            <button class="link-button" type="button" id="remove-alternate">Remove second choice</button>
+          </details>
+          <p class="error" id="date-error" role="alert" hidden></p>
+          <div class="actions between"><button class="button outline" type="button" data-back>Back</button><button class="button primary" type="submit">Review request <span class="arrow" aria-hidden="true"></span></button></div>
+        </section>
+        <section data-step="2" aria-labelledby="review-title" hidden>
+          <h2 id="review-title" tabindex="-1">Review your request</h2><p class="step-intro">Check the property details and time window. You can edit either before you send the sample request.</p>
+          <div class="review-block">
+            <div class="review-top"><h3>Property details</h3><button type="button" class="link-button" data-edit="0">Edit space</button></div>
+            <dl class="data-grid" id="review-space"></dl>
+          </div>
+          <div class="review-block">
+            <div class="review-top"><h3>Preferred visit</h3><button type="button" class="link-button" data-edit="1">Edit date</button></div>
+            <dl class="data-grid" id="review-date"></dl>
+          </div>
+          <p class="error" id="save-error" role="alert" hidden></p>
+          <div class="actions"><button class="button primary" type="submit">Submit sample request <span class="arrow" aria-hidden="true"></span></button></div>
+        </section>
+      </form>
+      <section class="success" id="success" aria-labelledby="success-title" hidden>
+        <span class="success-mark" aria-hidden="true"></span>
+        <h2 id="success-title" tabindex="-1">Sample request saved</h2>
+        <p>Your cleaning request has been received. The team would review your details and confirm availability and pricing.</p>
+        <p class="hint">Demo only. This did not create a real booking or send a notification.</p>
+        <p class="request-ref" id="new-ref"></p>
+        <div class="hero-actions"><a class="button primary" href="./team.html" id="show-saved">View this request in Team Demo <span class="arrow" aria-hidden="true"></span></a><button type="button" class="link-button" id="start-again">Start another request</button></div>
+      </section>
+      </div>
+      <aside class="booking-aside" aria-label="Booking information">
+        <img src="./living.webp" width="550" height="550" alt="Illustrative photo of a clean living room">
+        <div class="aside-copy">
+          <p class="overline">Request summary</p>
+          <h2>General Cleaning</h2>
+          <dl class="aside-summary" id="aside-summary"></dl>
+          <p><strong>What happens next?</strong> The team would review your request and confirm if the date works, what the visit covers, and the price.</p>
+          <p class="aside-demo"><strong>Demo only.</strong> Use fictional details. Requests stay in this browser.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner">
+    <p>Empress Legitimate Cleaning Services <span aria-hidden="true">·</span> ICSS Bookings demo</p>
+    <div class="footer-controls"><a class="link-button" href="./team.html">View Team Demo <span class="arrow diagonal" aria-hidden="true"></span></a><button type="button" class="link-button" id="motion-toggle" aria-pressed="false">Reduce motion</button></div>
+  </div></footer>
+</body>
+</html>
