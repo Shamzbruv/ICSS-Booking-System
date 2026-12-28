@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#f8f7f1">
   <title>Request General Cleaning | Empress Legitimate Cleaning Services</title>
   <link rel="stylesheet" href="./preview.css?v=2">
+  <link rel="modulepreload" href="./shared.js">
   <script type="module" src="./booking.js"></script>
 </head>
 <body>
@@ -31,7 +32,7 @@
       <form id="request-form" autocomplete="off">
         <section data-step="0" aria-labelledby="space-title">
           <h2 id="space-title" tabindex="-1">Tell us about the space</h2><p class="step-intro">Share the type of property, the rooms you’d like cleaned and any areas that need extra attention.</p>
-          <button class="button sample" type="button" id="sample">Try with sample details <span class="arrow diagonal" aria-hidden="true"></span></button>
+          <button class="button sample" type="button" id="sample" disabled>Try with sample details <span class="arrow diagonal" aria-hidden="true"></span></button>
           <p class="hint">Use fictional details. This demo saves requests in this browser.</p>
           <div class="fields">
             <label for="property">Property type <select id="property" required><option value="">Choose a type</option><option>House</option><option>Apartment</option><option>Townhouse</option><option>Office</option><option>Other</option></select></label>
@@ -41,7 +42,7 @@
           <p class="hint" id="area-help">A parish or general area is enough for the demo.</p>
           <fieldset id="area-choices"><legend>Areas that need attention</legend><div class="check-grid" id="room-choices"></div><p class="error" id="room-error" role="alert" hidden>Choose at least one area.</p></fieldset>
           <label for="notes">Special instructions <span class="optional">(optional)</span><textarea id="notes" rows="2" maxlength="300" placeholder="e.g. Please give the kitchen counters extra attention."></textarea></label>
-          <div class="actions"><button class="button primary" type="submit">Continue to date <span class="arrow" aria-hidden="true"></span></button></div>
+          <div class="actions"><button class="button primary" type="submit" id="continue-date" disabled>Continue to date <span class="arrow" aria-hidden="true"></span></button></div>
         </section>
         <section data-step="1" aria-labelledby="date-title" hidden>
           <h2 id="date-title" tabindex="-1">Choose your preferred date</h2>

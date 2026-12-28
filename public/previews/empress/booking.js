@@ -183,3 +183,5 @@ form.addEventListener('input', renderAside);
 form.addEventListener('change', renderAside);
 if (new URLSearchParams(location.search).get('example') === 'two-bedroom') chooseSample(0);
 else showStep(0, false);
+$('sample').disabled = false;
+$('continue-date').disabled = false;
