@@ -441,7 +441,8 @@ async function sendBookingConfirmation(booking, tenant) {
                     ${serviceName ? `<p style="margin:6px 0;font-size:15px;"><strong>Service:</strong> ${serviceName}</p>` : ''}
                     <p style="margin:6px 0;font-size:15px;"><strong>Date:</strong> ${displayDate}</p>
                     <p style="margin:6px 0;font-size:15px;"><strong>Time:</strong> ${displayTime}</p>
-                    ${booking.is_after_hours_request ? `<p style="margin:6px 0;font-size:15px;"><strong>After-hours cost:</strong> JMD ${Number(booking.after_hours_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>` : ''}
+                    ${booking.party_size ? `<p style="margin:6px 0;font-size:15px;"><strong>Group:</strong> ${escapeHtml(booking.pricing_note || `${booking.party_size}`)}</p>` : ''}
+                    ${booking.is_after_hours_request ? `<p style="margin:6px 0;font-size:15px;"><strong>After-hours cost:</strong> ${escapeHtml(booking.service_currency || 'JMD')} ${Number(booking.after_hours_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>` : ''}
                     ${booking.region ? `<p style="margin:6px 0;font-size:15px;"><strong>Location:</strong> ${booking.region}</p>` : ''}
                 </div>
                 ${(googleCalendarUrl || icsAttachment) ? `
@@ -498,7 +499,7 @@ async function sendBookingPendingReviewEmail(booking, tenant) {
     const invoiceAttachment = await bookingInvoiceAttachment(booking, tenant);
     const pendingPayment = booking.status === 'pending_payment';
     const isAfterHours = booking.status === 'pending_after_hours_confirmation' || booking.is_after_hours_request;
-    const feeText = `${booking.currency || 'JMD'} ${Number(booking.after_hours_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+    const feeText = `${booking.service_currency || booking.currency || 'JMD'} ${Number(booking.after_hours_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
 
     if (customerEmail) await resend.emails.send({
         from:    getSenderAddress('appointments', brand),

@@ -60,7 +60,7 @@ function snapshotFor(booking, tenant, service = {}) {
     return {
         brand: invoiceSettings(tenant),
         customer: { name: clean(booking.name, 120), email: clean(booking.email, 254), phone: clean(booking.phone, 50) },
-        service: clean(service.name || booking.service_name || 'Booked service', 160),
+        service: clean((service.name || booking.service_name || 'Booked service') + (booking.pricing_note ? ` (${booking.pricing_note})` : ''), 160),
         servicePrice: Number(booking.service_price ?? service.price ?? 0),
         afterHoursFee: Number(booking.after_hours_fee || 0),
         currency: clean(booking.service_currency || service.currency || 'JMD', 3),

@@ -1,4 +1,5 @@
 import SharedBookingTheme from './SharedBookingTheme';
+import { currencyOf, formatMoney, servicePriceLabel } from '../utils/servicePricing';
 
 export default function ThemePhotography({ tenant, services }) {
   return (
@@ -23,8 +24,8 @@ export default function ThemePhotography({ tenant, services }) {
           },
           { name: 'specialRequests', label: 'Special requests', type: 'textarea', placeholder: 'Location ideas, mood references, deliverables, wardrobe notes...', noteLabel: 'Requests' }
         ],
-        priceFormatter: (service) => Number(service?.price || 0) === 0 ? 'Custom' : `$${Number(service.price).toLocaleString()}`,
-        totalFormatter: (_, service) => Number(service?.price || 0) === 0 ? 'Custom quote' : `$${Number(service?.price || 0).toLocaleString()}`,
+        priceFormatter: (service) => servicePriceLabel(service, { free: 'Custom' }),
+        totalFormatter: (total, service) => Number(service?.price || 0) === 0 ? 'Custom quote' : formatMoney(total, currencyOf(service)),
         totalLabel: 'Session total',
         buildNotes: ({ extraState }) =>
           `Vibe: ${extraState.vibe}\nRequests: ${extraState.specialRequests || 'None'}`,

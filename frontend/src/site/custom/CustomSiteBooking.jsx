@@ -6,8 +6,12 @@
 import { useEffect } from 'react';
 import SharedBookingTheme from '../../themes/SharedBookingTheme';
 import s from './CustomSiteBooking.module.css';
+import { currencyOf, formatMoney, partyRules, servicePriceLabel } from '../../utils/servicePricing';
 
-const quoteOnRequest = (service) => (Number(service?.price || 0) > 0 ? `From $${Number(service.price).toLocaleString()}` : 'Quote on request');
+const quoteOnRequest = (service) => {
+  if (partyRules(service)) return servicePriceLabel(service);
+  return Number(service?.price || 0) > 0 ? `From ${formatMoney(service.price, currencyOf(service))}` : 'Quote on request';
+};
 
 const THEME = {
   name: 'custom-tours',

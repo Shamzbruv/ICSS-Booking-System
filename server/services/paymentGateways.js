@@ -56,6 +56,7 @@ const GATEWAYS = {
         key: 'lynk',
         label: 'Lynk',
         kind: 'receipt',
+        currency: 'JMD',
         summary: 'Jamaica’s mobile wallet. Customers send the payment to your Lynk handle and upload the confirmation.'
     },
     manual: {
@@ -161,6 +162,10 @@ function normalizeGatewaySettings(input = {}, existing = {}) {
             next.amountParam = amountParam;
             next.referenceParam = referenceParam;
             next.merchantId = cleanString(raw.merchantId, 120);
+            // The currency the link was set up to charge in (JMD unless the business says USD).
+            const linkCurrency = String(raw.currency ?? existing[key]?.currency ?? 'JMD').trim().toUpperCase() || 'JMD';
+            if (!['JMD', 'USD'].includes(linkCurrency)) throw new Error(`${gateway.label}: choose JMD or USD for the link currency.`);
+            next.currency = linkCurrency;
             if (next.enabled && !link) {
                 throw new Error(`${gateway.label}: add your payment link before enabling it.`);
             }
@@ -215,6 +220,8 @@ function publicGatewaySummary(tenant) {
         if (enabled && !gateway.legacy) {
             const config = readGatewaySettings(tenant, key);
             if (config.instructions) entry.instructions = config.instructions;
+            if (gateway.kind === 'link') entry.currency = config.currency || 'JMD';
+            else if (gateway.currency) entry.currency = gateway.currency;
             if (gateway.kind === 'receipt') {
                 entry.handle = config.handle;
                 if (config.accountName) entry.accountName = config.accountName;

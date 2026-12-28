@@ -192,11 +192,12 @@
                         <ol class="gw-steps">
                             <li>Sign in at <strong>fygaro.com</strong> and finish merchant verification (business details and the bank account where you want payouts).</li>
                             <li>In your dashboard open <strong>Fygaro Links</strong> (Payment Buttons) and click <strong>+ Create</strong>.</li>
-                            <li>Choose a <strong>variable amount</strong> button in <strong>JMD</strong>, so each booking can fill in its own price.</li>
+                            <li>Choose a <strong>variable amount</strong> button in <strong>JMD</strong> (or USD), so each booking can fill in its own price. Set "This link charges in" below to match.</li>
                             <li>Copy the button's link and paste it below, then switch Fygaro on.</li>
                         </ol>
                         <label class="gw-switch"><input type="checkbox" data-gw="fygaro" data-field="enabled"> <span>Enable Fygaro</span></label>
                         <div class="form-group"><label>Fygaro payment link</label><input type="url" class="form-control" data-gw="fygaro" data-field="link" placeholder="https://fygaro.com/en/pb/your-button-id"></div>
+                        <div class="form-group"><label>This link charges in</label><select class="form-control" data-gw="fygaro" data-field="currency"><option value="JMD">J$ JMD</option><option value="USD">US$ USD</option></select><small class="gw-help">Pick the currency the link was created in. A service priced in the other currency is converted at the J$/US$ rate set by ICSS, and the customer sees both amounts.</small></div>
                         <details class="gw-advanced"><summary>Advanced options</summary>
                             <div class="gw-grid">
                                 <div class="form-group"><label>Amount URL parameter</label><input type="text" class="form-control" data-gw="fygaro" data-field="amountParam" placeholder="amount"></div>
@@ -219,6 +220,7 @@
                         </ol>
                         <label class="gw-switch"><input type="checkbox" data-gw="easypay" data-field="enabled"> <span>Enable EasyPay</span></label>
                         <div class="form-group"><label>EasyPay payment link</label><input type="url" class="form-control" data-gw="easypay" data-field="link" placeholder="https://… (from your EasyPay portal)"></div>
+                        <div class="form-group"><label>This link charges in</label><select class="form-control" data-gw="easypay" data-field="currency"><option value="JMD">J$ JMD</option><option value="USD">US$ USD</option></select><small class="gw-help">Pick the currency the link was created in. A service priced in the other currency is converted at the J$/US$ rate set by ICSS, and the customer sees both amounts.</small></div>
                         <div class="form-group"><label>Merchant ID (optional, for your records)</label><input type="text" class="form-control" data-gw="easypay" data-field="merchantId"></div>
                         <details class="gw-advanced"><summary>Advanced options</summary>
                             <div class="gw-grid">
@@ -240,6 +242,7 @@
                         </ol>
                         <label class="gw-switch"><input type="checkbox" data-gw="fac" data-field="enabled"> <span>Enable FAC / PowerTranz</span></label>
                         <div class="form-group"><label>Hosted payment page link</label><input type="url" class="form-control" data-gw="fac" data-field="link" placeholder="https://…"></div>
+                        <div class="form-group"><label>This link charges in</label><select class="form-control" data-gw="fac" data-field="currency"><option value="JMD">J$ JMD</option><option value="USD">US$ USD</option></select><small class="gw-help">Pick the currency the link was created in. A service priced in the other currency is converted at the J$/US$ rate set by ICSS, and the customer sees both amounts.</small></div>
                         <div class="form-group"><label>Merchant ID (optional)</label><input type="text" class="form-control" data-gw="fac" data-field="merchantId"></div>
                         <details class="gw-advanced"><summary>Advanced options</summary>
                             <div class="gw-grid">

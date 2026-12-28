@@ -402,6 +402,10 @@ async function runMigrations(client) {
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS after_hours_fee NUMERIC(12,2) DEFAULT 0`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS service_price NUMERIC(12,2)`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS service_currency TEXT`);
+    // Group pricing: a service may be priced by the number of people (see services/partyPricing.js).
+    await client.query(`ALTER TABLE services ADD COLUMN IF NOT EXISTS pricing_rules JSONB`);
+    await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS party_size INTEGER`);
+    await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pricing_note TEXT`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_opt_in BOOLEAN DEFAULT false`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_terms_accepted_at TIMESTAMPTZ`);
     await client.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS whatsapp_terms_version TEXT`);

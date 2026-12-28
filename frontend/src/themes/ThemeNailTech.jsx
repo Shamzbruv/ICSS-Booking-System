@@ -1,4 +1,5 @@
 import SharedBookingTheme from './SharedBookingTheme';
+import { servicePriceLabel } from '../utils/servicePricing';
 
 const techs = [
   { label: 'First available' },
@@ -32,7 +33,7 @@ export default function ThemeNailTech({ tenant, services }) {
         buildNotes: ({ selectedOption, extraState }) =>
           `Nail Tech: ${selectedOption?.label || 'First available'}\nColor: ${extraState.colorPref || 'None'}\nNotes: ${extraState.nailNotes || 'None'}`,
         footerNote: 'Secure booking. Bring any reference photos to your appointment.',
-        priceFormatter: (service) => Number(service?.price || 0) === 0 ? 'Free' : `$${Number(service.price).toLocaleString()}`,
+        priceFormatter: (service) => servicePriceLabel(service),
         palette: {
           pageBg: '#fbf4f7',
           pageAccentA: 'rgba(219, 128, 168, 0.16)',

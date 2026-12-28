@@ -94,6 +94,7 @@
             <div class="form-group"><label for="callerPhone">Phone number</label><input id="callerPhone" type="tel" required maxlength="40" autocomplete="tel" placeholder="e.g. +1 876 555 0123"></div>
             <div class="form-group"><label for="callerEmail">Email (optional)</label><input id="callerEmail" type="email" maxlength="254" autocomplete="email"><small>Add the caller’s email to send booking details and their branded invoice. Leave blank if they have no email.</small></div>
             <div class="form-group"><label for="callerService">Service</label><select id="callerService" required><option value="">Loading services…</option></select></div>
+            <div class="form-group" id="callerPartyGroup" hidden><label for="callerPartySize" id="callerPartyLabel">Number of people</label><input type="number" id="callerPartySize" min="1" step="1" inputmode="numeric"><small id="callerPartyHint"></small></div>
             <div class="form-group"><label for="callerDate">Appointment date</label><input id="callerDate" type="date" required></div>
             <div class="form-group"><label for="callerTime">Appointment time</label><select id="callerTime" required><option value="">Choose a service and date</option></select><small id="callerAvailability" role="status"></small></div>
             <div class="form-group"><label for="callerPayment">Payment handling</label><select id="callerPayment"><option value="normal">Use normal online payment rules</option><option value="in_person">Collect required payment offline</option></select><small id="callerPaymentHint">Offline collection stays pending until staff verify that payment was received.</small></div>
@@ -351,7 +352,7 @@
 
         const rows = bookings.map(b => `
             <tr data-booking-row="${b.id}">
-                <td data-label="Name"><strong>${escHtml(b.name)}</strong>${canOpenPatients() ? `<small class="cell-sub"><a href="patients.html?booking=${encodeURIComponent(b.id)}">Patient record</a></small>` : ''}${b.booking_source === 'phone' ? '<small class="cell-sub">☎ Booked by staff</small>' : ''}</td>
+                <td data-label="Name"><strong>${escHtml(b.name)}</strong>${canOpenPatients() ? `<small class="cell-sub"><a href="patients.html?booking=${encodeURIComponent(b.id)}">Patient record</a></small>` : ''}${b.booking_source === 'phone' ? '<small class="cell-sub">☎ Booked by staff</small>' : ''}${b.party_size ? `<small class="cell-sub">👥 ${escHtml(b.pricing_note || b.party_size)}</small>` : ''}</td>
                 <td data-label="Contact" class="cell-truncate"><span class="cell-contact">${escHtml(b.email || '—')}</span><small class="cell-sub">${escHtml(b.phone || '—')}</small></td>
                 <td data-label="When"><span class="cell-strong">${formatDate(b.booking_date)}</span><small class="cell-sub">${formatTime(b.booking_time)}${Number(b.reschedule_count) > 0 ? ` <span class="moved-pill" title="Rescheduled ${b.reschedule_count} time${b.reschedule_count === 1 ? '' : 's'}">↻ Moved ×${escHtml(b.reschedule_count)}</span>` : ''}</small>${RESCHEDULABLE.includes(b.status) ? `<button type="button" class="link-action" data-booking-action="reschedule" data-booking-id="${b.id}">Reschedule</button>` : ''}</td>
                 <td data-label="Region" class="col-region">${escHtml(b.region || '—')}</td>

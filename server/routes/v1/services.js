@@ -10,6 +10,7 @@ const { authenticate, requireRole, requireTenantOwnership } = require('../../mid
 const { normalizeDepositConfig } = require('../../services/paymentRules');
 const { normalizeFollowup, listFollowups } = require('../../services/serviceFollowups');
 const { SERVICE_PAYMENT_MODES } = require('../../services/paymentGateways');
+const { normalizeCurrency, normalizePricingRules } = require('../../services/partyPricing');
 
 router.use(authenticate);
 router.use(requireRole('staff', 'tenant_admin'));
@@ -56,11 +57,13 @@ router.post('/', async (req, res) => {
 
     try {
         const followup = normalizeFollowup(req.body.followup);
+        const serviceCurrency = normalizeCurrency(currency, 'JMD');
+        const pricingRules = normalizePricingRules(req.body.pricing_rules);
         const result = await query(
             `INSERT INTO services (
                 tenant_id, name, description, image_url, duration_minutes, buffer_time_minutes,
-                price, currency, payment_mode, payment_requirement_type, deposit_type, deposit_amount, followup
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+                price, currency, payment_mode, payment_requirement_type, deposit_type, deposit_amount, followup, pricing_rules
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
             [
                 req.tenant.id,
                 name.trim(),
@@ -68,13 +71,14 @@ router.post('/', async (req, res) => {
                 image_url || null,
                 parseInt(duration_minutes) || 30,
                 parseInt(buffer_time_minutes) || 0,
-                parseFloat(price) || 0,
-                currency || 'JMD',
+                pricingRules ? pricingRules.tiers[0].price : (parseFloat(price) || 0),
+                serviceCurrency,
                 payment_mode || 'tenant_default',
                 normalized.payment_requirement_type,
                 normalized.deposit_type,
                 normalized.deposit_amount,
-                followup || {}
+                followup || {},
+                pricingRules ? JSON.stringify(pricingRules) : null
             ]
         );
         res.status(201).json({ success: true, service: normalizeDepositConfig(result.rows[0]) });
@@ -107,6 +111,9 @@ router.patch('/:id', async (req, res) => {
 
     try {
         const followup = normalizeFollowup(req.body.followup);
+        const serviceCurrency = currency !== undefined && currency !== null && currency !== '' ? normalizeCurrency(currency) : null;
+        const rulesSent = req.body.pricing_rules !== undefined;
+        const pricingRules = rulesSent ? normalizePricingRules(req.body.pricing_rules) : null;
         const result = await query(
             `UPDATE services SET
                 name = COALESCE($1, name),
@@ -121,7 +128,8 @@ router.patch('/:id', async (req, res) => {
                 deposit_type = COALESCE($10, deposit_type),
                 deposit_amount = COALESCE($11, deposit_amount),
                 active = COALESCE($12, active),
-                followup = followup || COALESCE($15::jsonb, '{}'::jsonb)
+                followup = followup || COALESCE($15::jsonb, '{}'::jsonb),
+                pricing_rules = CASE WHEN $17::boolean THEN $18::jsonb ELSE pricing_rules END
              WHERE id = $13 AND tenant_id = $14 RETURNING *`,
             [
                 name ? name.trim() : null,
@@ -129,14 +137,15 @@ router.patch('/:id', async (req, res) => {
                 image_url !== undefined ? image_url : null,
                 duration_minutes ? parseInt(duration_minutes) : null,
                 buffer_time_minutes !== undefined ? parseInt(buffer_time_minutes) : null,
-                price !== undefined ? parseFloat(price) : null,
-                currency || null,
+                pricingRules ? pricingRules.tiers[0].price : (price !== undefined ? parseFloat(price) : null),
+                serviceCurrency,
                 payment_mode || null,
                 payment_requirement_type !== undefined ? normalized.payment_requirement_type : null,
                 deposit_type !== undefined ? normalized.deposit_type : null,
                 deposit_amount !== undefined ? normalized.deposit_amount : null,
                 active !== undefined ? Boolean(active) : null,
-                req.params.id, req.tenant.id, followup, image_url !== undefined
+                req.params.id, req.tenant.id, followup, image_url !== undefined,
+                rulesSent, pricingRules ? JSON.stringify(pricingRules) : null
             ]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Service not found.' });
