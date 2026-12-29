@@ -156,21 +156,20 @@
 
     <section class="card settings-card payment-card" style="max-width: 800px; margin: 0 auto;" data-tour="payment-gateways">
         <h2 class="settings-section-title" style="margin-bottom: 6px;">Payment Gateways</h2>
-        <p class="page-subtitle" style="margin-bottom: 1.25rem;">Every popular Jamaican payment option is already wired in. Open a gateway, follow the steps to copy your details from your merchant profile, paste them here and switch it on.</p>
+        <p class="page-subtitle" style="margin-bottom: 1.25rem;">Popular Jamaican and international payment options are already wired in. Open one, follow the steps, add your details and switch it on. You can switch on as many as you like and let customers choose.</p>
         <form id="settingsForm" class="form-grid payment-settings-form">
-            <div class="form-group" style="grid-column: 1 / -1;">
-                <label for="default_payment_mode">Default payment method for services</label>
-                <select id="default_payment_mode" class="form-control">
-                    <option value="none">No Payment Required</option>
-                    <option value="paypal">PayPal</option>
-                    <option value="fygaro">Fygaro</option>
-                    <option value="easypay">EasyPay</option>
-                    <option value="fac">First Atlantic Commerce / PowerTranz</option>
-                    <option value="lynk">Lynk</option>
-                    <option value="manual">Manual Bank Transfer</option>
-                </select>
-                <small class="gw-help">Services set to "Use business default" use this method. You can pick a different method per service on the Services page.</small>
-            </div>
+            <fieldset class="checkout-methods" style="grid-column: 1 / -1;">
+                <legend>Payment methods customers can choose</legend>
+                <p class="gw-help">Tick every method you accept. When a service needs a deposit or full payment, customers pick one of these. Only methods that are set up and switched on below are offered.</p>
+                <div id="checkoutMethodList" class="checkout-method-list"></div>
+                <div class="form-group" style="margin:14px 0 0;">
+                    <label for="default_payment_mode">Selected first</label>
+                    <select id="default_payment_mode" class="form-control">
+                        <option value="none">No payment required</option>
+                    </select>
+                    <small class="gw-help">Services set to "Business default" use these methods. You can lock a service to one method on the Services page.</small>
+                </div>
+            </fieldset>
 
             <div class="gw-list" id="gatewayList" style="grid-column: 1 / -1;">
                 <details class="gw-card" data-gateway="paypal">
@@ -271,6 +270,8 @@
                         <div class="form-group"><label>Note shown to customers (optional)</label><textarea class="form-control" rows="2" data-gw="lynk" data-field="instructions" placeholder="e.g. Add your name and booking date in the Lynk payment note."></textarea></div>
                     </div>
                 </details>
+
+                <div id="walletGatewayCards" class="gw-generated"></div>
 
                 <details class="gw-card" data-gateway="manual">
                     <summary><span class="gw-title"><span class="gw-logo" aria-hidden="true">🧾</span><span><strong>Bank Transfer</strong><small>Customers transfer and upload their receipt</small></span></span><span class="gw-badge" data-gw-badge="manual">Not set up</span></summary>
@@ -848,6 +849,8 @@
             document.getElementById('paypal_payments_enabled').checked = !!s.paypal_payments_enabled;
             document.getElementById('paypal_payment_link').value = s.paypal_payment_link || '';
             document.getElementById('manual_payment_enabled').checked = !!s.manual_payment_enabled;
+            buildWalletCards(data.gateway_catalog || []);
+            buildCheckoutMethods(data.gateway_catalog || [], s);
             fillGatewayFields((s.payment_settings && s.payment_settings.gateways) || {}, data.gateway_catalog || []);
             document.getElementById('hold_timeout_minutes').value = s.hold_timeout_minutes || 15;
             document.getElementById('bank_transfer_instructions').value = s.bank_transfer_instructions || '';
@@ -884,7 +887,8 @@
             bank_transfer_instructions: document.getElementById('bank_transfer_instructions').value,
             payment_settings: {
                 provider: 'gateway_links',
-                gateways: collectGatewayFields()
+                gateways: collectGatewayFields(),
+                checkout_methods: [...document.querySelectorAll('#checkoutMethodList input:checked')].map((input) => input.value)
             }
         };
         try {
@@ -927,16 +931,101 @@
         const field = (gw, name) => document.querySelector(`[data-gw="${gw}"][data-field="${name}"]`);
         const state = {
             paypal: [document.getElementById('paypal_payments_enabled').checked, document.getElementById('paypal_payment_link').value.trim()],
-            manual: [document.getElementById('manual_payment_enabled').checked, document.getElementById('bank_transfer_instructions').value.trim()],
-            lynk: [field('lynk', 'enabled').checked, field('lynk', 'handle').value.trim()]
+            manual: [document.getElementById('manual_payment_enabled').checked, document.getElementById('bank_transfer_instructions').value.trim()]
         };
-        ['fygaro', 'easypay', 'fac'].forEach((gw) => { state[gw] = [field(gw, 'enabled').checked, field(gw, 'link').value.trim()]; });
-        Object.entries(state).forEach(([gw, [enabled, configured]]) => {
-            const badge = document.querySelector(`[data-gw-badge="${gw}"]`);
-            if (!badge) return;
-            badge.dataset.state = enabled && configured ? 'active' : configured ? 'ready' : 'off';
-            badge.textContent = enabled && configured ? 'Active' : configured ? 'Ready — switched off' : 'Not set up';
+        document.querySelectorAll('[data-gw-badge]').forEach((badge) => {
+            const gw = badge.dataset.gwBadge;
+            if (state[gw]) return;
+            const detail = field(gw, 'link') || field(gw, 'handle');
+            state[gw] = [Boolean(field(gw, 'enabled')?.checked), detail ? detail.value.trim() : ''];
         });
+        Object.entries(state).forEach(([gw, [enabled, configured]]) => {
+            const label = enabled && configured ? 'Active' : configured ? 'Ready — switched off' : 'Not set up';
+            const badge = document.querySelector(`[data-gw-badge="${gw}"]`);
+            if (badge) {
+                badge.dataset.state = enabled && configured ? 'active' : configured ? 'ready' : 'off';
+                badge.textContent = label;
+            }
+            const status = document.querySelector(`[data-method-status="${gw}"]`);
+            if (status) {
+                status.textContent = enabled && configured ? 'Ready' : 'Set it up below first';
+                status.dataset.state = enabled && configured ? 'active' : 'off';
+            }
+        });
+    }
+
+    // Setup cards for wallet-style methods (Zelle, Cash App, Venmo, Wise, Western Union…), built from the
+    // server's catalog so a new method only needs adding there. Lynk keeps its hand-written card above.
+    function buildWalletCards(catalog) {
+        const host = document.getElementById('walletGatewayCards');
+        if (!host || host.dataset.built) return;
+        host.dataset.built = '1';
+        const make = (tag, attrs = {}, ...children) => {
+            const node = document.createElement(tag);
+            Object.entries(attrs).forEach(([key, value]) => {
+                if (key === 'text') node.textContent = value;
+                else if (key === 'className') node.className = value;
+                else node.setAttribute(key, value);
+            });
+            children.filter(Boolean).forEach((child) => node.append(child));
+            return node;
+        };
+        const field = (label, input, help) => make('div', { className: 'form-group' }, make('label', { text: label }), input, help ? make('small', { className: 'gw-help', text: help }) : null);
+        catalog.filter((g) => g.kind === 'receipt' && !g.legacy && g.key !== 'lynk' && g.recipient).forEach((g) => {
+            const grid = make('div', { className: 'gw-grid' },
+                field(g.recipient.label, make('input', { type: 'text', className: 'form-control', 'data-gw': g.key, 'data-field': 'handle', placeholder: g.recipient.placeholder || '' })),
+                g.accountNameLabel ? field(g.accountNameLabel, make('input', { type: 'text', className: 'form-control', 'data-gw': g.key, 'data-field': 'accountName' })) : null,
+                g.location ? field(g.location.label, make('input', { type: 'text', className: 'form-control', 'data-gw': g.key, 'data-field': 'location', placeholder: g.location.placeholder || '' })) : null,
+                g.currencies ? field('You collect in', (() => {
+                    const select = make('select', { className: 'form-control', 'data-gw': g.key, 'data-field': 'currency' });
+                    g.currencies.forEach((code) => select.append(make('option', { value: code, text: code === 'USD' ? 'US$ USD' : code === 'JMD' ? 'J$ JMD' : code })));
+                    return select;
+                })()) : null
+            );
+            const currencyHelp = g.currency
+                ? `Customers pay ${g.label} in ${g.currency === 'USD' ? 'US$' : 'J$'}. Services priced in ${g.currency === 'USD' ? 'J$' : 'US$'} are converted at the J$/US$ rate set by ICSS, and customers see both amounts.`
+                : 'Services priced in the other currency are converted at the J$/US$ rate set by ICSS, and customers see both amounts.';
+            const card = make('details', { className: 'gw-card', 'data-gateway': g.key },
+                make('summary', {},
+                    make('span', { className: 'gw-title' },
+                        make('span', { className: 'gw-logo', 'aria-hidden': 'true', text: g.icon || '💸' }),
+                        make('span', {}, make('strong', { text: g.label }), make('small', { text: g.summary }))),
+                    make('span', { className: 'gw-badge', 'data-gw-badge': g.key, text: 'Not set up' })),
+                make('div', { className: 'gw-body' },
+                    g.steps ? make('ol', { className: 'gw-steps' }, ...g.steps.map((step) => make('li', { text: step }))) : null,
+                    make('label', { className: 'gw-switch' }, make('input', { type: 'checkbox', 'data-gw': g.key, 'data-field': 'enabled' }), make('span', { text: `Enable ${g.label}` })),
+                    grid,
+                    make('small', { className: 'gw-help', text: currencyHelp }),
+                    field('Note shown to customers (optional)', make('textarea', { className: 'form-control', rows: '2', 'data-gw': g.key, 'data-field': 'instructions', placeholder: 'e.g. Put your booking reference in the payment note.' }))));
+            host.append(card);
+        });
+    }
+
+    // "Payment methods customers can choose" checklist and the "Selected first" menu.
+    function buildCheckoutMethods(catalog, settings) {
+        const list = document.getElementById('checkoutMethodList');
+        const select = document.getElementById('default_payment_mode');
+        const saved = settings.payment_settings?.checkout_methods;
+        const chosen = new Set(Array.isArray(saved) && saved.length ? saved : [settings.default_payment_mode]);
+        list.replaceChildren();
+        select.querySelectorAll('option:not([value="none"])').forEach((option) => option.remove());
+        catalog.forEach((g) => {
+            const label = g.key === 'manual' ? 'Bank transfer' : g.label;
+            const row = document.createElement('label');
+            row.className = 'checkout-method';
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = g.key;
+            box.checked = chosen.has(g.key);
+            const name = document.createElement('span');
+            name.textContent = `${g.icon ? `${g.icon} ` : ''}${label}`;
+            const status = document.createElement('small');
+            status.dataset.methodStatus = g.key;
+            row.append(box, name, status);
+            list.append(row);
+            select.append(new Option(label, g.key));
+        });
+        select.value = settings.default_payment_mode || 'none';
     }
     document.getElementById('gatewayList').addEventListener('input', refreshGatewayBadges);
     document.getElementById('gatewayList').addEventListener('change', refreshGatewayBadges);

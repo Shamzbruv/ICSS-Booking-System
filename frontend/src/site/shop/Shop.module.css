@@ -182,6 +182,7 @@
 .optionPrice { font-weight: 800; white-space: nowrap; }
 .infoBox { display: grid; gap: 8px; margin: 12px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--shop-primary-soft); font-size: 0.92rem; line-height: 1.55; }
 .infoBox p { margin: 0; }
+.walletLink { font-weight: 700; color: inherit; text-decoration: underline; }
 .handle { padding: 2px 8px; border-radius: 6px; background: var(--shop-surface); font-family: ui-monospace, monospace; }
 .preline { white-space: pre-line; }
 .upload { display: block; padding: 14px; border: 1.5px dashed var(--shop-primary); border-radius: 12px; text-align: center; font-weight: 700; cursor: pointer; }

@@ -9,7 +9,7 @@ const express = require('express');
 const router  = express.Router();
 const { query } = require('../../db/connection');
 const { normalizeDepositConfig } = require('../../services/paymentRules');
-const { publicGatewaySummary } = require('../../services/paymentGateways');
+const { publicGatewaySummary, checkoutMethodsFor } = require('../../services/paymentGateways');
 const { themeKeyForName } = require('../../services/siteConfig');
 const { readShopSettings } = require('../../services/shop');
 const { getCustomSite } = require('../../services/customSites');
@@ -85,6 +85,8 @@ router.get('/tenant', async (req, res) => {
         after_hours_fee_currency: after_hours_fee_currency === 'USD' ? 'USD' : 'JMD'
         ,paypal_payments_enabled: Boolean(paypal_payments_enabled)
         ,payment_gateways: publicGatewaySummary(req.tenant)
+        // Methods customers can choose on services that use the business default (first = preselected).
+        ,checkout_methods: checkoutMethodsFor(req.tenant, { payment_mode: 'tenant_default' })
         // Shown when a service and its payment method use different currencies (e.g. US$ price, Lynk in J$).
         ,jmd_per_usd: getJmdPerUsdRate()
         ,themeKey: themeKeyForName(themeSlug)

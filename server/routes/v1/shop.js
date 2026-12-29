@@ -19,7 +19,7 @@ const router = express.Router();
 const { query, transaction } = require('../../db/connection');
 const { authenticate, requireTenantOwnership } = require('../../middleware/auth');
 const { invalidateTenantCache } = require('../../middleware/tenantResolver');
-const { GATEWAYS, isGatewayEnabled, isLinkGateway, isReceiptGateway, buildCheckoutUrl, getGateway } = require('../../services/paymentGateways');
+const { GATEWAYS, isGatewayEnabled, isLinkGateway, isReceiptGateway, buildCheckoutUrl, getGateway, receiptDetails } = require('../../services/paymentGateways');
 const { convertForPayPal } = require('../../services/currencyConversion');
 const shop = require('../../services/shop');
 const { renderOrderInvoice, orderInvoiceAttachment, orderInvoiceNumber } = require('../../services/shopInvoice');
@@ -158,7 +158,7 @@ function paymentDetails(tenant, order) {
     else if (GATEWAYS[key] && !GATEWAYS[key].legacy) {
         const config = tenant.payment_settings?.gateways?.[key] || {};
         if (config.instructions) details.instructions = config.instructions;
-        if (config.handle) details.handle = config.handle;
+        if (GATEWAYS[key].kind === 'receipt' && config.handle) Object.assign(details, receiptDetails(GATEWAYS[key], config));
     }
     details.reference = reference;
     return details;
@@ -277,7 +277,7 @@ async function createOrder(tenant, body, { assisted = false, user = null } = {})
         let paymentStatus = 'unpaid';
         let receipt = null;
         if (assisted) {
-            if (!['in_person', 'cash_on_pickup', 'cash_on_delivery', 'manual', 'lynk', 'fygaro', 'easypay', 'fac', 'paypal'].includes(paymentMode)) paymentMode = 'in_person';
+            if (!['in_person', 'cash_on_pickup', 'cash_on_delivery'].includes(paymentMode) && !GATEWAYS[paymentMode]) paymentMode = 'in_person';
             if (body?.mark_paid === true || paymentMode === 'in_person') paymentStatus = body?.mark_paid === false ? 'unpaid' : 'paid';
         } else if (priced.total > 0) {
             const allowed = shop.availablePaymentMethods(tenant, settings, priced.delivery.kind);

@@ -939,3 +939,92 @@
     text-align: left;
   }
 }
+
+/* Payment method chooser (when the business accepts several) */
+.methodChooser {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.methodChooser legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--theme-text-main);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.methodOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.methodOption {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--theme-card-border);
+  background: var(--theme-card-bg);
+  color: var(--theme-text-main);
+  cursor: pointer;
+}
+
+.methodOption input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.methodOption:focus-within {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+
+.methodOptionActive {
+  border-color: var(--theme-accent);
+  box-shadow: 0 0 0 1px var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-soft-bg) 78%, white);
+}
+
+.methodIcon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.methodText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.methodText strong {
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.methodText small {
+  color: var(--theme-text-subtle);
+  font-size: 0.76rem;
+}
+
+.walletPayButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--theme-strong-bg);
+  color: var(--theme-button-text);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-decoration: none;
+}

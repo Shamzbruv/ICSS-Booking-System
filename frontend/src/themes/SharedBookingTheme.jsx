@@ -179,7 +179,50 @@ function calculateRequiredAmount(service) {
   return 0;
 }
 
-function resolvePaymentDetails(service, tenant) {
+const LEGACY_METHOD_LABELS = { paypal: 'PayPal', manual: 'Bank transfer' };
+
+function methodLabel(tenant, key) {
+  return tenant.payment_gateways?.[key]?.label || LEGACY_METHOD_LABELS[key] || key;
+}
+
+/**
+ * Methods the customer can choose for this service (first = preselected). A service locked to one
+ * method offers only that; "Business default" offers what the business ticked (checkout_methods).
+ */
+function offeredPaymentMethods(service, tenant) {
+  if (!service) return [];
+  if (service.payment_mode && service.payment_mode !== 'tenant_default') return [service.payment_mode];
+  if (Array.isArray(tenant.checkout_methods) && tenant.checkout_methods.length) return tenant.checkout_methods;
+  return [tenant.default_payment_mode || 'none'];
+}
+
+/** A wallet's "open the app" link, with the amount and note filled in where the app supports it. */
+function walletPayLink(gateway, amount, note) {
+  if (!gateway?.payLink) return null;
+  try {
+    const url = new URL(gateway.payLink);
+    const params = gateway.payLinkParams;
+    if (params) {
+      Object.entries(params.fixed || {}).forEach(([key, value]) => url.searchParams.set(key, value));
+      if (params.amount && amount > 0) url.searchParams.set(params.amount, Number(amount).toFixed(2));
+      if (params.note && note) url.searchParams.set(params.note, note);
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function walletInstructions(gateway, gatewayLabel, dueLabel) {
+  const name = gateway.accountName ? ` (${gateway.accountName})` : '';
+  if (gateway.key === 'zelle') return `In your bank's app (or the Zelle app), send ${dueLabel} with Zelle to ${gateway.handle}${name}. Then upload the confirmation screenshot below.`;
+  if (gateway.key === 'remittance') return `Send ${dueLabel} through Western Union, MoneyGram or a similar service to ${gateway.handle}${gateway.location ? `, collected in ${gateway.location}` : ''}. Then upload the receipt showing the tracking number (MTCN) below.`;
+  if (gateway.key === 'wise') return `Pay ${dueLabel} through ${gateway.accountName ? `${gateway.accountName}'s` : 'the'} Wise payment link (button below), then upload the confirmation screenshot.`;
+  if (gateway.payLink) return `Send ${dueLabel} to ${gateway.handle}${name} in ${gatewayLabel} (button below), then upload the confirmation screenshot.`;
+  return `Send the payment to ${gateway.handle}${name} in the ${gatewayLabel} app, then upload the confirmation screenshot below.`;
+}
+
+function resolvePaymentDetails(service, tenant, chosenMode) {
   if (!service) {
     return {
       mode: 'none',
@@ -197,9 +240,8 @@ function resolvePaymentDetails(service, tenant) {
 
   const normalizedService = normalizeDepositConfig(service);
   const requirement = normalizedService.payment_requirement_type || 'none';
-  const rawMode = normalizedService.payment_mode && normalizedService.payment_mode !== 'tenant_default'
-    ? normalizedService.payment_mode
-    : (tenant.default_payment_mode || 'none');
+  const offered = offeredPaymentMethods(normalizedService, tenant);
+  const rawMode = offered.includes(chosenMode) ? chosenMode : (offered[0] || 'none');
   const dueToday = calculateRequiredAmount(normalizedService);
   const collectNow = dueToday > 0;
   const gateway = tenant.payment_gateways?.[rawMode] || null;
@@ -210,7 +252,7 @@ function resolvePaymentDetails(service, tenant) {
       : rawMode === 'none'
         ? true
         : Boolean(gateway?.enabled);
-  const gatewayLabel = gateway?.label || rawMode;
+  const gatewayLabel = methodLabel(tenant, rawMode);
   const requiresReceipt = rawMode === 'manual' || gateway?.kind === 'receipt';
   const hasConfigurationIssue = collectNow && (!rawMode || rawMode === 'none' || !modeAvailable);
   const balanceLater = Math.max(0, Number(normalizedService.price || 0) - dueToday);
@@ -218,9 +260,11 @@ function resolvePaymentDetails(service, tenant) {
   const serviceCurrency = currencyOf(normalizedService);
   const rate = Number(tenant.jmd_per_usd);
   const chargeCurrency = gateway?.currency && gateway.currency !== serviceCurrency && rate > 0 ? gateway.currency : serviceCurrency;
+  const chargeAmount = chargeCurrency === serviceCurrency ? dueToday : convertMoney(dueToday, serviceCurrency, chargeCurrency, rate);
   const dueLabel = chargeCurrency === serviceCurrency
     ? formatCurrency(dueToday, serviceCurrency)
-    : `${formatMoney(convertMoney(dueToday, serviceCurrency, chargeCurrency, rate), chargeCurrency)} (${formatMoney(dueToday, serviceCurrency)} at J$${rate} = US$1)`;
+    : `${formatMoney(chargeAmount, chargeCurrency)} (${formatMoney(dueToday, serviceCurrency)} at J$${rate} = US$1)`;
+  let payLink = null;
 
   let summaryLabel = null;
   let calloutTitle = null;
@@ -244,7 +288,8 @@ function resolvePaymentDetails(service, tenant) {
       buttonLabel = requirement === 'deposit' ? `Continue to ${gatewayLabel} Deposit` : `Continue to ${gatewayLabel}`;
     } else if (gateway?.kind === 'receipt' && modeAvailable) {
       calloutTitle = `Pay ${dueLabel} with ${gatewayLabel}`;
-      calloutCopy = gateway.instructions || `Send the payment to ${gateway.handle}${gateway.accountName ? ` (${gateway.accountName})` : ''} in the ${gatewayLabel} app, then upload the confirmation screenshot below.`;
+      calloutCopy = walletInstructions(gateway, gatewayLabel, formatMoney(chargeAmount, chargeCurrency)) + (gateway.instructions ? ` ${gateway.instructions}` : '');
+      payLink = walletPayLink(gateway, chargeAmount, `${normalizedService.name} booking`);
       buttonLabel = requirement === 'deposit' ? 'Submit Deposit' : 'Submit Payment Proof';
     } else {
       calloutTitle = 'Payment setup needed';
@@ -265,7 +310,10 @@ function resolvePaymentDetails(service, tenant) {
     buttonLabel,
     balanceLater,
     gatewayLabel,
-    requiresReceipt
+    requiresReceipt,
+    offered: collectNow ? offered.filter((key) => key && key !== 'none') : [],
+    gateway,
+    payLink
   };
 }
 
@@ -450,6 +498,8 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
   const [selectedService, setSelectedService] = useState(pickInitialService);
   // Group pricing: how many people, per service (starts at the service's minimum).
   const [partySizes, setPartySizes] = useState({});
+  // The payment method the customer picked (when the business offers more than one).
+  const [paymentChoice, setPaymentChoice] = useState('');
   const [partyDraft, setPartyDraft] = useState(null);
   const groupRules = partyRules(selectedService);
   const partySize = groupRules ? (partySizes[selectedService.id] ?? groupRules.min) : null;
@@ -621,7 +671,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
   const afterHoursFeeCurrency = (afterHours.currency || tenant.after_hours_fee_currency) === 'USD' ? 'USD' : 'JMD';
   const afterHoursFee = convertMoney(afterHours.fee || 0, afterHoursFeeCurrency, serviceCurrency, Number(tenant.jmd_per_usd));
   const totalAmount = normalTotal + (isAfterHoursRequest ? afterHoursFee : 0);
-  const paymentDetails = resolvePaymentDetails(pricedService, tenant);
+  const paymentDetails = resolvePaymentDetails(pricedService, tenant, paymentChoice);
   const needsReceipt = paymentDetails.collectNow && paymentDetails.requiresReceipt && !paymentDetails.hasConfigurationIssue;
 
   const handleExtraFieldChange = (nameToSet, value) => {
@@ -711,6 +761,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
         phone,
         notes,
         receipt_image: receiptBase64,
+        payment_method: paymentDetails.collectNow && paymentDetails.mode !== 'none' ? paymentDetails.mode : undefined,
         after_hours_request: isAfterHoursRequest,
         terms_accepted: termsAccepted,
         whatsapp_opt_in: tenant.whatsapp_available === true && whatsappOptIn,
@@ -1051,21 +1102,57 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
 
                 {intakeForm && <BookingIntake key={intakeKey} form={intakeForm} answers={intakeAnswers} update={updateIntake} />}
 
+                {paymentDetails.offered.length > 1 && (
+                  <fieldset className={styles.methodChooser}>
+                    <legend>How would you like to pay?</legend>
+                    <div className={styles.methodOptions}>
+                      {paymentDetails.offered.map((key) => {
+                        const option = tenant.payment_gateways?.[key];
+                        return (
+                          <label key={key} className={`${styles.methodOption} ${paymentDetails.mode === key ? styles.methodOptionActive : ''}`}>
+                            <input
+                              type="radio"
+                              name="payment_method"
+                              value={key}
+                              checked={paymentDetails.mode === key}
+                              onChange={() => { setPaymentChoice(key); setReceiptImage(null); }}
+                            />
+                            <span className={styles.methodIcon} aria-hidden="true">{option?.icon || (option?.kind === 'link' || key === 'paypal' ? '💳' : '🧾')}</span>
+                            <span className={styles.methodText}>
+                              <strong>{methodLabel(tenant, key)}</strong>
+                              {option?.currency && <small>{option.currency === 'USD' ? 'Pay in US$' : 'Pay in J$'}</small>}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+
                 {paymentDetails.calloutTitle && (
                   <div className={`${styles.paymentNotice} ${paymentDetails.hasConfigurationIssue ? styles.paymentNoticeError : ''}`}>
                     <strong>{paymentDetails.calloutTitle}</strong>
                     <p>{paymentDetails.calloutCopy}</p>
+                    {paymentDetails.payLink && (
+                      <a className={styles.walletPayButton} href={paymentDetails.payLink} target="_blank" rel="noreferrer">
+                        Open {paymentDetails.gatewayLabel} to pay
+                      </a>
+                    )}
                   </div>
                 )}
 
                 {needsReceipt && (
                   <div className={styles.field}>
-                    <label>{paymentDetails.mode === 'manual' ? (theme.receiptLabel || 'Bank transfer receipt') : `${paymentDetails.gatewayLabel} payment screenshot`}</label>
+                    <label>{paymentDetails.mode === 'manual' ? (theme.receiptLabel || 'Bank transfer receipt') : paymentDetails.mode === 'remittance' ? 'Money transfer receipt' : `${paymentDetails.gatewayLabel} payment screenshot`}</label>
                     <div className={styles.inputShell}>
-                      <input type="file" accept="image/*" required onChange={(e) => setReceiptImage(e.target.files[0])} />
+                      <input key={paymentDetails.mode} type="file" accept="image/*" required onChange={(e) => setReceiptImage(e.target.files[0])} />
                     </div>
                     <p className={styles.helperText}>
-                      {tenant.bank_transfer_instructions || 'Please attach your transfer screenshot before booking.'}
+                      {paymentDetails.mode === 'manual'
+                        ? (tenant.bank_transfer_instructions || 'Please attach your transfer screenshot before booking.')
+                        : paymentDetails.mode === 'remittance'
+                          ? 'Attach a photo of the receipt showing the tracking number (MTCN).'
+                          : `Attach the ${paymentDetails.gatewayLabel} confirmation screenshot showing the amount and recipient.`}
                       {theme.receiptHelperText && <> {theme.receiptHelperText}</>}
                     </p>
                   </div>

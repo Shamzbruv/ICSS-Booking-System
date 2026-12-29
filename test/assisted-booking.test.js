@@ -435,3 +435,52 @@ test('the after-hours fee can be set in J$ or US$ and is stored in the service c
         state.tenantExtra = undefined; state.hours = null;
     }
 });
+
+test('customers choose among the methods the business offers; anything else is refused', async () => {
+    const previous = process.env.PAYPAL_JMD_PER_USD;
+    process.env.PAYPAL_JMD_PER_USD = '160';
+    const gateways = {
+        fygaro: { enabled: true, link: 'https://fygaro.com/en/pb/abc', amountParam: 'amount', referenceParam: 'client_note', currency: 'JMD' },
+        zelle: { enabled: true, handle: 'pay@business.com', accountName: 'Business Ltd' },
+        cashapp: { enabled: false, handle: '$Business' }
+    };
+    try {
+        state.tenantExtra = { default_payment_mode: 'fygaro', payment_settings: { gateways, checkout_methods: ['fygaro', 'zelle', 'cashapp'] } };
+        state.service = { ...state.service, price: 16000, payment_requirement_type: 'full' };
+        const customer = { ...payload(), email: 'client@example.com' };
+
+        // No pick: the business's first method (a J$ Fygaro link).
+        const first = await post(customer, null, '/bookings');
+        assert.equal(first.status, 201);
+        assert.equal(first.data.booking.payment_mode, 'fygaro');
+        assert.equal(new URL(first.data.checkoutUrl).searchParams.get('amount'), '16000.00');
+
+        // Zelle moves US$ only, so J$16,000 is asked for as US$100 and needs the confirmation screenshot.
+        const noProof = await post({ ...customer, payment_method: 'zelle' }, null, '/bookings');
+        assert.equal(noProof.status, 400);
+        assert.match(noProof.data.error, /receipt|screenshot|confirmation/i);
+        const zelle = await post({ ...customer, payment_method: 'zelle', receipt_image: 'data:image/png;base64,AAAA' }, null, '/bookings');
+        assert.equal(zelle.status, 201);
+        assert.equal(zelle.data.booking.payment_mode, 'zelle');
+        assert.equal(zelle.data.booking.status, 'pending_manual_confirmation');
+        assert.equal(zelle.data.paymentGateway.chargeAmount, 100);
+        assert.equal(zelle.data.paymentGateway.chargeCurrency, 'USD');
+
+        // Switched off, never offered, or made up: refused before anything is saved.
+        const saved = state.records.length;
+        for (const method of ['cashapp', 'venmo', 'none', 'bogus']) {
+            const refused = await post({ ...customer, payment_method: method, receipt_image: 'data:image/png;base64,AAAA' }, null, '/bookings');
+            assert.equal(refused.status, 400, method);
+            assert.match(refused.data.error, /not available/);
+        }
+        assert.equal(state.records.length, saved);
+
+        // A service locked to one method offers only that method.
+        state.service.payment_mode = 'fygaro';
+        const locked = await post({ ...customer, payment_method: 'zelle', receipt_image: 'data:image/png;base64,AAAA' }, null, '/bookings');
+        assert.equal(locked.status, 400);
+    } finally {
+        if (previous === undefined) delete process.env.PAYPAL_JMD_PER_USD; else process.env.PAYPAL_JMD_PER_USD = previous;
+        state.tenantExtra = undefined;
+    }
+});
