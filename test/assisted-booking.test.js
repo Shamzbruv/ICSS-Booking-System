@@ -411,14 +411,27 @@ test('a US$ service sent to a J$ payment link is converted, never charged as the
     }
 });
 
-test('J$ amounts such as the after-hours fee convert to US$ at the platform rate', async () => {
+test('the after-hours fee can be set in J$ or US$ and is stored in the service currency', async () => {
     const previous = process.env.PAYPAL_JMD_PER_USD;
     process.env.PAYPAL_JMD_PER_USD = '160';
+    const closed = () => Object.fromEntries(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(day => [day, { active: false }]));
+    const book = async (feeCurrency, serviceCurrency, fee) => {
+        reset(); state.hours = closed();
+        state.tenantExtra = { after_hours_requests_enabled: true, after_hours_fee: fee, after_hours_fee_currency: feeCurrency };
+        state.service = { ...state.service, currency: serviceCurrency, price: serviceCurrency === 'USD' ? 50 : 8000 };
+        const result = await post({ ...payload(), email: 'client@example.com', after_hours_request: true }, null, '/bookings');
+        assert.equal(result.status, 201, JSON.stringify(result.data));
+        assert.equal(state.records[0].status, 'pending_after_hours_confirmation');
+        return [state.records[0].after_hours_fee, state.records[0].service_currency];
+    };
     try {
-        const { convertMoney } = require('../server/services/partyPricing');
-        assert.equal(convertMoney(2000, 'JMD', 'USD', 160), 12.5);
-        assert.equal(convertMoney(2000, 'JMD', 'JMD', 160), 2000);
+        assert.deepEqual(await book('JMD', 'JMD', 2000), [2000, 'JMD']);
+        assert.deepEqual(await book('JMD', 'USD', 2000), [12.5, 'USD']);
+        assert.deepEqual(await book('USD', 'USD', 15), [15, 'USD']);
+        assert.deepEqual(await book('USD', 'JMD', 15), [2400, 'JMD']);
+        assert.deepEqual(await book(null, 'USD', 1600), [10, 'USD'], 'businesses that never chose a currency keep J$');
     } finally {
         if (previous === undefined) delete process.env.PAYPAL_JMD_PER_USD; else process.env.PAYPAL_JMD_PER_USD = previous;
+        state.tenantExtra = undefined; state.hours = null;
     }
 });

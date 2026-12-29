@@ -253,7 +253,7 @@
             );
         }
         if (b.status === 'pending_after_hours_confirmation') {
-            return note(`After-hours fee: <strong>${escHtml(b.after_hours_fee || '0')}</strong>`) + row(
+            return note(`After-hours fee: <strong>${b.service_currency === 'USD' ? 'US$' : 'J$'}${escHtml(Number(b.after_hours_fee || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }))}</strong>`) + row(
                 approve('Approve the after-hours request', 'After-hours request approved.'),
                 reject('After-hours time unavailable', 'After-hours request unavailable.', 'Decline')
             );

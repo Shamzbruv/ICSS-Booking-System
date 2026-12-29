@@ -213,6 +213,7 @@ async function runMigrations(client) {
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS after_hours_requests_enabled BOOLEAN DEFAULT false`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS after_hours_fee NUMERIC(12,2) DEFAULT 0`);
+    await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS after_hours_fee_currency TEXT DEFAULT 'JMD'`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS paypal_payments_enabled BOOLEAN DEFAULT false`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS paypal_payment_link TEXT`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS is_test_account BOOLEAN DEFAULT false`);

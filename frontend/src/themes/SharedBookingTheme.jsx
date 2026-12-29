@@ -475,7 +475,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
   const [selectedDate, setSelectedDate] = useState(() => getDateInputValue(tenant.branding?.timezone || 'America/Jamaica'));
   const [selectedTime, setSelectedTime] = useState(null);
   const [isAfterHoursRequest, setIsAfterHoursRequest] = useState(false);
-  const [afterHours, setAfterHours] = useState({ enabled: Boolean(tenant.after_hours_requests_enabled), fee: Number(tenant.after_hours_fee || 0) });
+  const [afterHours, setAfterHours] = useState({ enabled: Boolean(tenant.after_hours_requests_enabled), fee: Number(tenant.after_hours_fee || 0), currency: tenant.after_hours_fee_currency });
   const [availability, setAvailability] = useState([]);
   const [availabilityMessage, setAvailabilityMessage] = useState('');
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -617,8 +617,9 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
   const normalTotal = theme.calculateTotal
     ? theme.calculateTotal({ selectedService: pricedService, selectedAddonItems, addonItems, extraState })
     : baseTotal + addonsTotal;
-  // The after-hours fee is set in J$; a US$ service shows (and the server stores) it in US$.
-  const afterHoursFee = convertMoney(afterHours.fee || 0, 'JMD', serviceCurrency, Number(tenant.jmd_per_usd));
+  // The after-hours fee is set in J$ or US$; it is shown (and the server stores it) in the service's currency.
+  const afterHoursFeeCurrency = (afterHours.currency || tenant.after_hours_fee_currency) === 'USD' ? 'USD' : 'JMD';
+  const afterHoursFee = convertMoney(afterHours.fee || 0, afterHoursFeeCurrency, serviceCurrency, Number(tenant.jmd_per_usd));
   const totalAmount = normalTotal + (isAfterHoursRequest ? afterHoursFee : 0);
   const paymentDetails = resolvePaymentDetails(pricedService, tenant);
   const needsReceipt = paymentDetails.collectNow && paymentDetails.requiresReceipt && !paymentDetails.hasConfigurationIssue;
