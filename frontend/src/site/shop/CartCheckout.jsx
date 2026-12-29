@@ -78,8 +78,16 @@ function DeliveryIcon({ option }) {
   return <span aria-hidden="true" className={s.optionIcon}>{option.kind === 'pickup' ? '🏬' : option.kind === 'station' ? '🚌' : option.international ? '✈️' : '🚚'}</span>;
 }
 
+// Wallets that only move one currency (Zelle is US$) show the converted amount too.
+function walletAmount(total, shop, payment) {
+  const rate = Number(shop.jmdPerUsd);
+  if (!payment.currency || payment.currency === shop.currency || !(rate > 0) || !['JMD', 'USD'].includes(shop.currency)) return formatMoney(total, shop.currency);
+  const converted = shop.currency === 'JMD' ? total / rate : total * rate;
+  return `${formatMoney(Math.round(converted * 100) / 100, payment.currency)} (${formatMoney(total, shop.currency)})`;
+}
+
 function PaymentIcon({ method }) {
-  return <span aria-hidden="true" className={s.optionIcon}>{method.kind === 'link' ? '💳' : method.key === 'manual' ? '🏦' : method.kind === 'receipt' ? '📲' : '💵'}</span>;
+  return <span aria-hidden="true" className={s.optionIcon}>{method.icon || (method.kind === 'link' ? '💳' : method.key === 'manual' ? '🏦' : method.kind === 'receipt' ? '📲' : '💵')}</span>;
 }
 
 export function Checkout({ api, cart, shop, businessName, onClose, onDone }) {
@@ -250,8 +258,10 @@ export function Checkout({ api, cart, shop, businessName, onClose, onDone }) {
                 </div>
                 {payment?.kind === 'receipt' && (
                   <div className={s.infoBox}>
-                    <p><strong>Send {formatMoney(total, shop.currency)} {payment.handle ? <>to <span className={s.handle}>{payment.handle}</span></> : null}</strong>{payment.accountName ? ` (${payment.accountName})` : ''}</p>
+                    <p><strong>Send {walletAmount(total, shop, payment)} {payment.handle ? <>{payment.key === 'zelle' ? 'with Zelle ' : ''}to <span className={s.handle}>{payment.handle}</span></> : null}</strong>{payment.accountName ? ` (${payment.accountName})` : ''}{payment.location ? `, collected in ${payment.location}` : ''}</p>
+                    {payment.key === 'remittance' && <p>Use Western Union, MoneyGram or a similar service, then upload the receipt showing the tracking number (MTCN).</p>}
                     {payment.instructions && <p className={s.preline}>{payment.instructions}</p>}
+                    {payment.payLink && <p><a className={s.walletLink} href={payment.payLink} target="_blank" rel="noreferrer">Open {payment.label} to pay ↗</a></p>}
                     <label className={s.upload}>
                       <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onReceipt} />
                       <span>{receipt ? '✅ Screenshot added — tap to change' : '📎 Upload your payment screenshot'}</span>

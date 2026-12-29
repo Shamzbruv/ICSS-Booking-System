@@ -15,6 +15,7 @@ const { query } = require('../db/connection');
 const { tenantReplyAddress, normalizeEmail } = require('./tenantReplyEmail');
 const { bookingInvoiceAttachment } = require('./bookingInvoices');
 const { reviewUrl } = require('./bookingReviews');
+const { isReceiptGateway } = require('./paymentGateways');
 
 const { manageUrl } = require('./bookingReschedule');
 
@@ -551,7 +552,7 @@ async function sendBookingPendingReviewEmail(booking, tenant) {
                     </div>
                     <p style="font-size:14px;color:#555;line-height:1.7;">
                         ${isAfterHours
-                            ? (['manual', 'lynk'].includes(booking.payment_mode)
+                            ? (isReceiptGateway(booking.payment_mode)
                                 ? (receiptAttachment ? 'The uploaded transfer receipt is attached. Review the receipt and requested time before approving or declining.' : 'No receipt attachment could be recovered. Do not approve this request until payment proof is verified.')
                                 : 'Open the Bookings page to approve or decline this request.')
                             : pendingPayment ? 'Verify payment on the Bookings page when the funds are received.' : (receiptAttachment ? 'The uploaded transfer receipt is attached to this email for review.' : 'No receipt attachment could be recovered from the booking record.')}

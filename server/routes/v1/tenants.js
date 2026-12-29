@@ -362,7 +362,7 @@ router.patch('/:slug/admin-theme', authenticate, requireTenantOwnership('tenant_
 });
 
 const { encrypt, maskSecret } = require('../../services/encryption');
-const { PAYMENT_MODES, GATEWAYS, normalizeGatewaySettings } = require('../../services/paymentGateways');
+const { PAYMENT_MODES, normalizeGatewaySettings, normalizeCheckoutMethods, gatewayCatalog: buildGatewayCatalog } = require('../../services/paymentGateways');
 
 // GET /api/v1/tenants/:slug/payment-settings
 router.get('/:slug/payment-settings', authenticate, requireTenantOwnership('tenant_admin'), async (req, res) => {
@@ -390,12 +390,7 @@ router.get('/:slug/payment-settings', authenticate, requireTenantOwnership('tena
             }
         }
         
-        const gatewayCatalog = Object.values(GATEWAYS).map(({ key, label, kind, summary, defaultAmountParam, defaultReferenceParam, linkHosts }) => ({
-            key, label, kind, summary,
-            defaultAmountParam: defaultAmountParam || '',
-            defaultReferenceParam: defaultReferenceParam || '',
-            linkHosts: linkHosts || []
-        }));
+        const gatewayCatalog = buildGatewayCatalog();
         res.json({ settings: { ...data, payment_settings: maskedSettings }, gateway_catalog: gatewayCatalog });
     } catch (err) {
         res.status(500).json({ error: 'Failed to fetch settings.' });
@@ -431,6 +426,10 @@ router.patch('/:slug/payment-settings', authenticate, requireTenantOwnership('te
             } catch (validationError) {
                 return res.status(400).json({ error: validationError.message });
             }
+        }
+        if (payment_settings && payment_settings.checkout_methods !== undefined) {
+            // The methods customers may choose from on services that use the business default.
+            newSettings.checkout_methods = normalizeCheckoutMethods(payment_settings.checkout_methods);
         }
         if (payment_settings && payment_settings.provider) {
             newSettings.provider = String(payment_settings.provider).slice(0, 40);

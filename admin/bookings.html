@@ -206,6 +206,7 @@
 <script src="js/notifications.js" defer></script>
 <script>
     const LINK_GATEWAY_LABELS = { paypal: 'PayPal', fygaro: 'Fygaro', easypay: 'EasyPay', fac: 'FAC / PowerTranz' };
+    const WALLET_LABELS = { lynk: 'Lynk', zelle: 'Zelle', cashapp: 'Cash App', venmo: 'Venmo', wise: 'Wise', remittance: 'Money transfer' };
     const ICON_CHECK = '<svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
     const ICON_X = '<svg class="btn-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>';
 
@@ -227,10 +228,11 @@
                 actionButton({ variant: 'danger', icon: ICON_X, label: 'Cancel', title: 'Cancel this booking', id, action: 'cancel' })
             );
         }
-        if (b.status === 'pending_manual_confirmation' && b.payment_mode === 'lynk') {
-            return note('Lynk payment screenshot received') + row(
-                approve('Approve the Lynk payment and confirm the booking', 'Lynk payment approved.'),
-                reject('Lynk payment not received', 'Lynk payment not received.')
+        if (b.status === 'pending_manual_confirmation' && WALLET_LABELS[b.payment_mode]) {
+            const wallet = WALLET_LABELS[b.payment_mode];
+            return note(`${escHtml(wallet)} payment screenshot received`) + row(
+                approve(`Approve the ${wallet} payment and confirm the booking`, `${wallet} payment approved.`),
+                reject(`${wallet} payment not received`, `${wallet} payment not received.`)
             );
         }
         if (b.status === 'pending_manual_confirmation') {

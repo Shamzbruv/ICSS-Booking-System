@@ -18,7 +18,7 @@ const calendarSync              = require('../../services/calendarSync');
 const { normalizeDepositConfig, calculateAmountDue } = require('../../services/paymentRules');
 const { convertForPayPal, getJmdPerUsdRate } = require('../../services/currencyConversion');
 const { quoteServicePrice, convertMoney, formatMoney } = require('../../services/partyPricing');
-const { getGateway, isLinkGateway, isReceiptGateway, isGatewayEnabled, buildCheckoutUrl, readGatewaySettings } = require('../../services/paymentGateways');
+const { getGateway, isLinkGateway, isReceiptGateway, isGatewayEnabled, buildCheckoutUrl, readGatewaySettings, receiptCurrency, checkoutMethodsFor } = require('../../services/paymentGateways');
 const { ACTIVE_BOOKING_STATUSES_SQL, serviceOverlapsBlockedSlot, timeTextToMinutes } = require('../../services/bookingAvailabilityRules');
 
 const { ensureBookingInvoice } = require('../../services/bookingInvoices');
@@ -251,6 +251,17 @@ async function createBooking(req, res) {
             if (!paymentMode || paymentMode === 'tenant_default') {
                 paymentMode = tenant.default_payment_mode || 'none';
             }
+            // The customer may pick any method the business offers for this service.
+            const offeredMethods = checkoutMethodsFor(tenant, service);
+            const pickedMethod = req.body.payment_method;
+            if (offeredMethods.length && pickedMethod !== undefined && pickedMethod !== null && pickedMethod !== '' && !(assisted && req.body.payment_handling === 'in_person')) {
+                if (!offeredMethods.includes(pickedMethod)) {
+                    const err = new Error('That payment method is not available for this service. Please choose another.'); err.status = 400; throw err;
+                }
+                paymentMode = pickedMethod;
+            } else if (offeredMethods.length && !offeredMethods.includes(paymentMode)) {
+                paymentMode = offeredMethods[0];
+            }
             
             let status = 'confirmed';
             let expiresAt = null;
@@ -382,8 +393,9 @@ async function createBooking(req, res) {
                     await client.query(`UPDATE booking_payments SET external_reference = $1 WHERE id = $2`, [reference, payment.id]);
                 } else if (isReceiptGateway(paymentMode)) {
                     const currency = String(service.currency || 'JMD').toUpperCase();
-                    // Lynk is a Jamaican wallet and only moves JMD.
-                    const charge = chargeIn(amountDue, currency, paymentMode === 'lynk' ? 'JMD' : currency);
+                    // Wallets move one currency (Lynk J$, Zelle/Cash App/Venmo/Wise US$); bank transfer uses the service's.
+                    const walletCurrency = paymentMode === 'manual' ? null : receiptCurrency(getGateway(paymentMode), readGatewaySettings(tenant, paymentMode));
+                    const charge = chargeIn(amountDue, currency, walletCurrency || currency);
                     paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, amount: amountDue, currency, ...charge.shown };
                 }
             }

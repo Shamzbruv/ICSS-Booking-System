@@ -17,7 +17,8 @@
 
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const { GATEWAYS, isGatewayEnabled } = require('./paymentGateways');
+const { GATEWAYS, isGatewayEnabled, receiptDetails, receiptCurrency } = require('./paymentGateways');
+const { getJmdPerUsdRate } = require('./currencyConversion');
 
 const PARISHES = [
     'Kingston', 'St. Andrew', 'St. Catherine', 'Clarendon', 'Manchester', 'St. Elizabeth', 'Westmoreland',
@@ -205,7 +206,11 @@ function availablePaymentMethods(tenant, settings, deliveryKind) {
         else {
             const config = tenant.payment_settings?.gateways?.[key] || {};
             if (config.instructions) entry.instructions = config.instructions;
-            if (gateway.kind === 'receipt') { entry.handle = config.handle; if (config.accountName) entry.accountName = config.accountName; }
+            if (gateway.kind === 'receipt') {
+                Object.assign(entry, receiptDetails(gateway, config));
+                const currency = receiptCurrency(gateway, config);
+                if (currency) entry.currency = currency;
+            }
         }
         out.push(entry);
     }
@@ -227,7 +232,9 @@ function publicShopSettings(tenant) {
         showOnHome: settings.showOnHome,
         parishes: PARISHES,
         deliveryOptions: settings.deliveryOptions.filter((d) => d.enabled).map(({ custom, ...d }) => d),
-        paymentMethods: availablePaymentMethods(tenant, settings, null)
+        paymentMethods: availablePaymentMethods(tenant, settings, null),
+        // For wallets that only move one currency (e.g. Zelle in US$ for a J$ shop).
+        jmdPerUsd: getJmdPerUsdRate()
     };
 }
 
