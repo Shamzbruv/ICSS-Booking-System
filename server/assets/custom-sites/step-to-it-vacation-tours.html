@@ -6,21 +6,19 @@
 .guest-reviews { background: var(--soft); border-block: 1px solid var(--line); }
 .guest-reviews .heading-row { align-items: end; }
 .guest-reviews .heading-row p { margin-bottom: 0; }
-.review-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
-.review-links li { min-width: 0; }
-.review-link { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; height: 100%; min-height: 125px; padding: 17px; background: var(--white); border: 1px solid var(--line); border-radius: 15px; color: var(--blue); text-decoration: none; transition: border-color .2s ease, box-shadow .2s ease; }
-.review-link:hover { border-color: #77935f; box-shadow: 0 5px 14px #10324612; }
-.review-link small { color: var(--muted); font-size: .77rem; }
-.review-link strong { font-size: 1.03rem; line-height: 1.3; }
-.review-cta { margin-top: auto; padding-top: 3px; color: #41602b; font-size: .82rem; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+.review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.review-card { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: clamp(16px, 2.4vw, 25px); border: 1px solid var(--line); border-radius: 15px; background: var(--white); }
+.review-heading { display: grid; gap: 5px; }
+.review-heading h3 { margin: 0; font-size: clamp(1.1rem, 1.75vw, 1.47rem); color: var(--blue); line-height: 1.25; }
+.review-byline { display: flex; flex-wrap: wrap; gap: 2px 9px; margin: 0; color: var(--muted); font-size: .83rem; }
+.review-byline strong { color: var(--blue); }
+.review-text { margin: 0; color: var(--blue); font-size: .95rem; line-height: 1.6; overflow-wrap: anywhere; }
+.review-text p { margin: 0; }
+.review-text p + p { margin-top: .68em; }
+.review-original { display: inline-flex; align-items: center; gap: 5px; margin-top: auto; min-height: 44px; color: #41602b; font-size: .86rem; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .review-actions { margin-top: 24px; }
-.review-more { margin-top: 12px; }
-.review-more summary { width: fit-content; max-width: 100%; cursor: pointer; font-weight: 700; color: var(--blue); min-height: 44px; padding-block: 10px; }
-.review-more[open] summary { margin-bottom: 8px; }
 .guest-reviews :focus-visible { outline: 3px solid #48672e; outline-offset: 4px; }
-@media(max-width:900px) { .review-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media(max-width:440px) { .review-links { grid-template-columns: 1fr; gap: 8px; } .review-link { min-height: 0; padding: 13px 15px; } }
-@media(prefers-reduced-motion:reduce) { .review-link { transition: none; } }
+@media (max-width: 700px) { .review-grid { grid-template-columns: 1fr; gap: 12px; } }
 </style></head>
 <body>
 <div id="guest">
@@ -36,21 +34,95 @@
       <div><div class="eyebrow">TRIPADVISOR</div><h2 id="guest-reviews-title">Guest reviews</h2></div>
       <p>Read what travellers shared about their tours and transportation with Step to It Vacation Tours.</p>
     </div>
-    <ul class="review-links" role="list">
-      <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1088104367-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>November 2026</small><strong>Private shore excursion</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1079889792-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>September 2026</small><strong>Four days of transportation</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1077345377-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>September 2026</small><strong>Multi-day family transportation</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-      <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1077364926-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>September 2026</small><strong>Rides for a family visit</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-    </ul>
-    <details class="review-more">
-      <summary>More guest reviews</summary>
-      <ul class="review-links" role="list">
-        <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1073221646-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>August 2026</small><strong>Guided tour for a couple</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-        <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1072023273-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>August 2026</small><strong>Montego Bay sightseeing</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-        <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1063270814-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>June 2026</small><strong>A stop in Jamaica on a cruise</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-        <li><a class="review-link" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1068258408-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html"><small>May 2026</small><strong>Local stops and restaurants</strong><span class="review-cta">Read the review on Tripadvisor <span aria-hidden="true">↗</span></span></a></li>
-      </ul>
-    </details>
+    <div class="review-grid">
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Great private tour</h3>
+          <p class="review-byline"><strong>SNAFU23</strong><time datetime="2026-12-08">December 8, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1088104367-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>During a cruise in November 2026 we booked a private tour of Jamaica. Dermain the guide/owner did a wonderful job. He was professional, courteous, knowledgeable and very friendly.</p>
+          <p>Dermain drove us all around the Falmouth and Montego Bay area. Provide historical information of the different areas. Stopped for photos when we wanted. He also recommended great photo spots.</p>
+          <p>Dermain made several recommendations of places we should see, and they were spot on.</p>
+          <p>Next time I&#x27;m in Jamaica I will be calling Dermain at Step To It Vacation Tours. I would recommend this business to all of my family and friends.</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by SNAFU23 on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1088104367-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Excellent customer service</h3>
+          <p class="review-byline"><strong>Marcia M</strong><time datetime="2026-09-29">September 29, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1079889792-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>I encountered the most superb Customer Service &amp; Transportation Experience in Jamaica! 🇯🇲<br>I had the pleasure of using Dermain Forbes for transportation during my stay in Jamaica from September 15–26, 2026, and I couldn’t have asked for a better experience.<br>Dermain is a true professional and a businessman who takes pride in providing excellent service. He was my driver for four days, and throughout that time he was prompt, dependable, professional, and courteous. He was always on time, and his vehicle was clean, comfortable, and well-maintained.<br>What really stood out to me was Dermain’s professionalism and commitment to his customers. He made getting around Jamaica easy and stress-free, and I always felt that I was in good hands.<br>I highly recommend Dermain Forbes to anyone looking for reliable and professional transportation while visiting Jamaica. He is the best! I will definitely use his services again whenever I return to Jamaica.<br>📞 Dermain Forbes: 1-876-413-7568<br>Thank you, Dermain, for making my transportation experience such a positive one. I truly appreciate your excellent customer service and look forward to using your services again! 🇯🇲⭐</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by Marcia M on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1079889792-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Great Service</h3>
+          <p class="review-byline"><strong>Soyini W</strong><time datetime="2026-09-11">September 11, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1077364926-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>We had such a great experience with Step to it Vacation Tours and would highly recommend Dermain to anyone visiting Jamaica!</p>
+          <p>He was an amazing driver, but what really stood out was how accommodating and patient he was with our family. We were in Jamaica for our grandmother’s funeral, and he went above and beyond for us. He drove us to the church for the funeral service and then waited for hours for us while we were inside. He never complained or made us feel rushed.</p>
+          <p>After the service, he continued to take us to different locations for the events and gatherings afterward, making sure we got where we needed to be. His flexibility and willingness to work with us meant a lot, especially during such an emotional and busy time.</p>
+          <p>He was friendly, reliable, professional, and just an all-around great person to have driving us around. We really appreciated everything he did for our family and would absolutely use him again on our next trip to Jamaica.</p>
+          <p>If you’re looking for a dependable and accommodating driver, definitely give Step to it Vacation Tours a call!</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by Soyini W on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1077364926-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Fantastic experience</h3>
+          <p class="review-byline"><strong>Aroon B</strong><time datetime="2026-09-11">September 11, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1077345377-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>On day 2 of our trip, Dermain filled in for our initial driver, and we switched over to him for three key reasons - great guy, great driver and a great vehicle, which accommodated four adults and a baby with a car seat comfortably. Dermain takes pride in his work, and it shows. He keeps his car immaculate. He is super friendly and knowledgeable about Jamaica and we used him for nine of our ten days there.</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by Aroon B on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1077345377-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Perfect Tour Guide</h3>
+          <p class="review-byline"><strong>Christopher D</strong><time datetime="2026-08-15">August 15, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1073221646-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>Dermaine was an excellent tour guide. He is highly knowledgeable about Jamaican history. Step To It tours will definitely have you with a feeling of fun laughter and a secure ride to every tour spot you can think of. Dermaine was highly professional arrived on time for each pickup and cares about his clients. We had a great time with our guide and will definitely be making another trip.</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by Christopher D on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1073221646-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Excellent service</h3>
+          <p class="review-byline"><strong>Sonja W</strong><time datetime="2026-08-07">August 7, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1072023273-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>Dermaine was the best tour guide. He is very knowledgeable about Montego Bay history. My friends are still discussing it this morning. He took us around Montego Bay sightseeing, shopping and to a great restaurant for some Jamaican ix tails. Everything this wonderful. Would highly recommend him for your touring needs.</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by Sonja W on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1072023273-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Great experience with step to it vacation tours.</h3>
+          <p class="review-byline"><strong>Eva S</strong><time datetime="2026-07-13">July 13, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1068258408-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>Great experience with Dermain and Step to it vacation tours. Had a great time with him as he showed us around and took us to some great places &amp; restaurants.</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by Eva S on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1068258408-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="review-card">
+        <div class="review-heading">
+          <h3>Very Professional serviced</h3>
+          <p class="review-byline"><strong>alexrodz26</strong><time datetime="2026-06-07">June 7, 2026</time></p>
+        </div>
+        <blockquote class="review-text" cite="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1063270814-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">
+          <p>I was in a cruise and one of the stop was Jamaica. Friend recommended Dermain. Very attentive and professional.</p>
+        </blockquote>
+        <a class="review-original" aria-label="Read the original review by alexrodz26 on Tripadvisor" href="https://www.tripadvisor.com.au/ShowUserReviews-g612473-d34423836-r1063270814-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">Read original on Tripadvisor <span aria-hidden="true">↗</span></a>
+      </article>
+    </div>
     <div class="review-actions"><a class="btn dark" href="https://www.tripadvisor.com/Attraction_Review-g612473-d34423836-Reviews-Step_To_It_Vacation_Tours-Falmouth_Trelawny_Parish_Jamaica.html">See all reviews on Tripadvisor <span aria-hidden="true">↗</span></a></div>
   </div>
 </section>
