@@ -4,6 +4,7 @@
  * Protected by a platform admin key (ICSS internal use).
  */
 
+const { normalizeCurrency } = require('../../services/partyPricing');
 const express = require('express');
 const router  = express.Router();
 const bcrypt  = require('bcryptjs');
@@ -370,7 +371,7 @@ router.get('/:slug/payment-settings', authenticate, requireTenantOwnership('tena
         const result = await query(
             `SELECT default_payment_mode, wipay_enabled, manual_payment_enabled, 
                     hold_timeout_minutes, bank_transfer_instructions, payment_settings, business_hours,
-                    after_hours_requests_enabled, after_hours_fee, paypal_payments_enabled, paypal_payment_link
+                    after_hours_requests_enabled, after_hours_fee, after_hours_fee_currency, paypal_payments_enabled, paypal_payment_link
              FROM tenants WHERE slug = $1`, 
             [req.params.slug]
         );
@@ -406,7 +407,7 @@ router.patch('/:slug/payment-settings', authenticate, requireTenantOwnership('te
     const { 
         default_payment_mode, wipay_enabled, manual_payment_enabled, 
         hold_timeout_minutes, bank_transfer_instructions, payment_settings, business_hours,
-        after_hours_requests_enabled, after_hours_fee, paypal_payments_enabled, paypal_payment_link
+        after_hours_requests_enabled, after_hours_fee, after_hours_fee_currency, paypal_payments_enabled, paypal_payment_link
     } = req.body;
     
     try {
@@ -420,6 +421,10 @@ router.patch('/:slug/payment-settings', authenticate, requireTenantOwnership('te
             return res.status(400).json({ error: `Default payment mode must be one of: ${PAYMENT_MODES.join(', ')}.` });
         }
 
+        let feeCurrency = null;
+        if (after_hours_fee_currency) {
+            try { feeCurrency = normalizeCurrency(after_hours_fee_currency); } catch { return res.status(400).json({ error: 'Choose JMD or USD for the after-hours cost.' }); }
+        }
         if (payment_settings && payment_settings.gateways) {
             try {
                 newSettings.gateways = normalizeGatewaySettings(payment_settings.gateways, existingSettings.gateways || {});
@@ -461,6 +466,7 @@ router.patch('/:slug/payment-settings', authenticate, requireTenantOwnership('te
                  after_hours_fee = COALESCE($9, after_hours_fee),
                  paypal_payments_enabled = COALESCE($10, paypal_payments_enabled),
                  paypal_payment_link = COALESCE($11, paypal_payment_link),
+                 after_hours_fee_currency = COALESCE($13, after_hours_fee_currency),
                  updated_at = NOW()
              WHERE slug = $12 RETURNING id`,
             [
@@ -475,7 +481,8 @@ router.patch('/:slug/payment-settings', authenticate, requireTenantOwnership('te
                 after_hours_fee !== undefined && after_hours_fee !== null && after_hours_fee !== '' ? Math.max(0, Number(after_hours_fee)) : null,
                 paypal_payments_enabled !== undefined ? Boolean(paypal_payments_enabled) : null,
                 normalizedPayPalLink,
-                req.params.slug
+                req.params.slug,
+                feeCurrency
             ]
         );
         if (result.rows.length === 0) return res.status(404).json({ error: 'Tenant not found.' });

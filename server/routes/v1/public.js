@@ -20,7 +20,7 @@ router.get('/tenant', async (req, res) => {
     const {
         id, name, slug, plan_id, branding, theme_id,
         default_payment_mode, manual_payment_enabled, bank_transfer_instructions,
-        after_hours_requests_enabled, after_hours_fee, paypal_payments_enabled
+        after_hours_requests_enabled, after_hours_fee, after_hours_fee_currency, paypal_payments_enabled
     } = req.tenant;
 
     let themeSlug = 'Universal Services';
@@ -81,7 +81,8 @@ router.get('/tenant', async (req, res) => {
         manual_payment_enabled: Boolean(manual_payment_enabled),
         bank_transfer_instructions: bank_transfer_instructions || null,
         after_hours_requests_enabled: Boolean(after_hours_requests_enabled),
-        after_hours_fee: Number(after_hours_fee || 0)
+        after_hours_fee: Number(after_hours_fee || 0),
+        after_hours_fee_currency: after_hours_fee_currency === 'USD' ? 'USD' : 'JMD'
         ,paypal_payments_enabled: Boolean(paypal_payments_enabled)
         ,payment_gateways: publicGatewaySummary(req.tenant)
         // Shown when a service and its payment method use different currencies (e.g. US$ price, Lynk in J$).

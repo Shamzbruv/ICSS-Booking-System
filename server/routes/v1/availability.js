@@ -188,7 +188,7 @@ router.get('/', async (req, res) => {
         }
 
         if (isClosed) {
-            return respond({ date, slots: [], dayBlocked: true, message: 'Business is closed on this day.', afterHours: { enabled: Boolean(req.tenant.after_hours_requests_enabled), fee: Number(req.tenant.after_hours_fee || 0) } });
+            return respond({ date, slots: [], dayBlocked: true, message: 'Business is closed on this day.', afterHours: { enabled: Boolean(req.tenant.after_hours_requests_enabled), fee: Number(req.tenant.after_hours_fee || 0), currency: req.tenant.after_hours_fee_currency === 'USD' ? 'USD' : 'JMD' } });
         }
 
         const slotBlocks = adminBlocks
@@ -234,7 +234,7 @@ router.get('/', async (req, res) => {
                 slot.available = false;
                 if (!slot.reason) slot.reason = 'FULLY_BOOKED';
             });
-            return respond({ date, slots, afterHours: { enabled: Boolean(req.tenant.after_hours_requests_enabled), fee: Number(req.tenant.after_hours_fee || 0) } });
+            return respond({ date, slots, afterHours: { enabled: Boolean(req.tenant.after_hours_requests_enabled), fee: Number(req.tenant.after_hours_fee || 0), currency: req.tenant.after_hours_fee_currency === 'USD' ? 'USD' : 'JMD' } });
         }
 
         // For each available slot, check whether the service window overlaps any booking
@@ -269,7 +269,7 @@ router.get('/', async (req, res) => {
             }
         }
 
-        respond({ date, slots, serviceDurationMins, totalServiceMins, afterHours: { enabled: Boolean(req.tenant.after_hours_requests_enabled), fee: Number(req.tenant.after_hours_fee || 0) } });
+        respond({ date, slots, serviceDurationMins, totalServiceMins, afterHours: { enabled: Boolean(req.tenant.after_hours_requests_enabled), fee: Number(req.tenant.after_hours_fee || 0), currency: req.tenant.after_hours_fee_currency === 'USD' ? 'USD' : 'JMD' } });
 
     } catch (err) {
         console.error('[Availability]', err.message);
