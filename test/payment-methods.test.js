@@ -41,6 +41,11 @@ test('each method checks and tidies the details the business enters', () => {
     refuse({ remittance: { handle: '<script>' } }, /full name/);
     refuse({ remittance: { enabled: true, handle: 'Jane Brown' } }, /where you collect/);
     refuse({ remittance: { handle: 'Jane Brown', currency: 'EUR' } }, /USD or JMD/);
+    // The settings form sends a blank currency for methods that never had one saved: saving still works.
+    const blank = { enabled: false, handle: '', accountName: '', location: '', currency: '', instructions: '' };
+    assert.equal(normalizeGatewaySettings({ remittance: blank }).remittance.currency, 'USD');
+    assert.equal(normalizeGatewaySettings({ remittance: blank }, { remittance: { currency: 'JMD' } }).remittance.currency, 'JMD');
+    assert.equal(normalizeGatewaySettings({ fygaro: { enabled: false, link: '', currency: '' } }).fygaro.currency, 'JMD');
     // Lynk keeps working as before.
     assert.equal(normalizeGatewaySettings({ lynk: { enabled: true, handle: 'mybiz' } }).lynk.handle, '@mybiz');
 });
