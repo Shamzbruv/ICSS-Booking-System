@@ -23,6 +23,7 @@ test('client directory groups booking history, ranks completed services and prot
         CREATE TABLE services (id UUID PRIMARY KEY, tenant_id UUID, name TEXT);
         CREATE TABLE booking_invoices (booking_id UUID, tenant_id UUID, snapshot JSONB);
         CREATE TABLE email_outbox (dedupe_key TEXT, status TEXT);
+        CREATE TABLE booking_payments (booking_id UUID, provider TEXT, status TEXT, amount_due NUMERIC, currency TEXT, created_at TIMESTAMPTZ);
         CREATE TABLE booking_reschedules (
             id UUID, booking_id UUID, new_date DATE, new_time TIME, reason_code TEXT,
             reason TEXT, status TEXT, created_at TIMESTAMPTZ

@@ -180,6 +180,20 @@ const GATEWAYS = {
         recipient: { label: 'Receiver’s full name (as on your ID)', placeholder: 'Jane A. Brown', normalize: personName, error: 'enter your full name as it appears on your ID.' },
         location: { label: 'Collect in (country, parish or city)', placeholder: 'Jamaica, Kingston' }
     },
+    on_site: {
+        key: 'on_site',
+        label: 'Pay on site',
+        kind: 'offline',
+        bookingOnly: true,
+        icon: '🤝',
+        summary: 'Customers pay in person (cash, card or however you accept) when they arrive. The booking is confirmed straight away.',
+        steps: [
+            'Switch it on, then tick it under "Payment methods customers can choose".',
+            'Optionally say what you accept, e.g. "Cash (J$ or US$) or card at the front desk".',
+            'The booking is confirmed straight away and shows "Collect … on site" in Bookings. Marking it Completed records the payment as paid; marking it No-show records it as unpaid.'
+        ],
+        defaultInstructions: 'Pay in person when you arrive.'
+    },
     manual: {
         key: 'manual',
         label: 'Bank Transfer',
@@ -206,6 +220,11 @@ function isReceiptGateway(mode) {
     return GATEWAYS[mode]?.kind === 'receipt';
 }
 
+/** Paid in person at the appointment (no upfront payment, nothing to verify before confirming). */
+function isOnSiteGateway(mode) {
+    return GATEWAYS[mode]?.kind === 'offline';
+}
+
 function readGatewaySettings(tenant, key) {
     const settings = tenant?.payment_settings || {};
     const gateways = settings.gateways || {};
@@ -223,6 +242,7 @@ function isGatewayEnabled(tenant, key) {
     if (!config.enabled) return false;
     if (gateway.kind === 'link') return Boolean(config.link);
     if (gateway.kind === 'receipt') return Boolean(config.handle);
+    if (gateway.kind === 'offline') return true;
     return false;
 }
 
@@ -396,6 +416,8 @@ function gatewayCatalog() {
         steps: g.steps || null,
         recipient: g.recipient ? { label: g.recipient.label, placeholder: g.recipient.placeholder } : null,
         accountNameLabel: g.accountNameLabel || null,
+        bookingOnly: Boolean(g.bookingOnly),
+        defaultInstructions: g.defaultInstructions || null,
         location: g.location || null
     }));
 }
@@ -419,6 +441,7 @@ function publicGatewaySummary(tenant) {
                 if (currency) entry.currency = currency;
             }
             if (gateway.kind === 'receipt') Object.assign(entry, receiptDetails(gateway, config));
+            else if (gateway.icon) entry.icon = gateway.icon;
         }
         summary[key] = entry;
     }
@@ -439,6 +462,7 @@ module.exports = {
     buildCheckoutUrl,
     publicGatewaySummary,
     receiptCurrency,
+    isOnSiteGateway,
     receiptDetails,
     checkoutMethodsFor,
     normalizeCheckoutMethods,

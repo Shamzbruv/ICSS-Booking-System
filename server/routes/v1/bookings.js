@@ -18,7 +18,7 @@ const calendarSync              = require('../../services/calendarSync');
 const { normalizeDepositConfig, calculateAmountDue } = require('../../services/paymentRules');
 const { convertForPayPal, getJmdPerUsdRate } = require('../../services/currencyConversion');
 const { quoteServicePrice, convertMoney, formatMoney } = require('../../services/partyPricing');
-const { getGateway, isLinkGateway, isReceiptGateway, isGatewayEnabled, buildCheckoutUrl, readGatewaySettings, receiptCurrency, checkoutMethodsFor } = require('../../services/paymentGateways');
+const { getGateway, isLinkGateway, isReceiptGateway, isOnSiteGateway, isGatewayEnabled, buildCheckoutUrl, readGatewaySettings, receiptCurrency, checkoutMethodsFor } = require('../../services/paymentGateways');
 const { ACTIVE_BOOKING_STATUSES_SQL, serviceOverlapsBlockedSlot, timeTextToMinutes } = require('../../services/bookingAvailabilityRules');
 
 const { ensureBookingInvoice } = require('../../services/bookingInvoices');
@@ -297,6 +297,10 @@ async function createBooking(req, res) {
                 }
                 status = 'pending_manual_confirmation';
                 expiresAt = null;
+            } else if (paymentRequested && isOnSiteGateway(paymentMode) && isGatewayEnabled(tenant, paymentMode)) {
+                // Paid in person at the appointment: confirmed now, payment stays due until it is collected.
+                status = 'confirmed';
+                expiresAt = null;
             } else if (paymentRequested) {
                 const err = new Error('This service requires payment before booking, but the configured payment method is unavailable.'); err.status = 400; throw err;
             } else {
@@ -397,6 +401,9 @@ async function createBooking(req, res) {
                     const walletCurrency = paymentMode === 'manual' ? null : receiptCurrency(getGateway(paymentMode), readGatewaySettings(tenant, paymentMode));
                     const charge = chargeIn(amountDue, currency, walletCurrency || currency);
                     paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, amount: amountDue, currency, ...charge.shown };
+                } else if (isOnSiteGateway(paymentMode)) {
+                    const config = readGatewaySettings(tenant, paymentMode);
+                    paymentGateway = { key: paymentMode, label: getGateway(paymentMode).label, kind: 'offline', amount: amountDue, currency: String(service.currency || 'JMD').toUpperCase(), instructions: config.instructions || getGateway(paymentMode).defaultInstructions };
                 }
             }
 
@@ -538,7 +545,8 @@ router.get('/', authenticate, requireRole('staff', 'tenant_admin', 'super_admin'
             query(
                 `SELECT b.*, s.name AS service_name, review_email.status AS review_email_status,
                         pr.id AS pending_request_id, pr.new_date AS pending_new_date, pr.new_time AS pending_new_time,
-                        pr.reason_code AS pending_reason_code, pr.reason AS pending_reason
+                        pr.reason_code AS pending_reason_code, pr.reason AS pending_reason,
+                        os.amount_due AS on_site_due, os.currency AS on_site_currency
                  FROM bookings b
                  LEFT JOIN services s ON s.id = b.service_id
                  LEFT JOIN email_outbox review_email ON review_email.dedupe_key = 'booking_completed:' || b.id::text
@@ -546,6 +554,10 @@ router.get('/', authenticate, requireRole('staff', 'tenant_admin', 'super_admin'
                      SELECT id, new_date, new_time, reason_code, reason FROM booking_reschedules
                      WHERE booking_id = b.id AND status = 'pending' ORDER BY created_at DESC LIMIT 1
                  ) pr ON true
+                 LEFT JOIN LATERAL (
+                     SELECT amount_due, currency FROM booking_payments
+                     WHERE booking_id = b.id AND provider = 'on_site' AND status = 'pending' ORDER BY created_at DESC LIMIT 1
+                 ) os ON true
                  WHERE ${where}
                  ORDER BY b.booking_date DESC, b.booking_time DESC
                  LIMIT $${p} OFFSET $${p + 1}`,
@@ -670,6 +682,12 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
 
             if (status === 'cancelled' || status === 'rejected') {
                 await client.query(`UPDATE booking_payments SET status = 'failed' WHERE booking_id = $1 AND status = 'pending'`, [booking.id]);
+            }
+
+            // Pay on site: completing the appointment means the money was collected; a no-show means it was not.
+            if (isOnSiteGateway(booking.payment_mode) && (status === 'completed' || status === 'no_show') && previousStatus !== status) {
+                await client.query(`UPDATE booking_payments SET status = $1 WHERE booking_id = $2 AND status = 'pending'`, [status === 'completed' ? 'paid' : 'failed', booking.id]);
+                await client.query(`INSERT INTO audit_log (tenant_id,user_id,actor_user_id,action,entity,entity_id,old_status,new_status,note) VALUES ($1,$2,$2,$3,'booking',$4,$5,$6,$7)`, [req.tenant.id, req.user.id, status === 'completed' ? 'on_site_payment_collected' : 'on_site_payment_missed', booking.id, booking.status, status, note]);
             }
 
             const updRes = await client.query(

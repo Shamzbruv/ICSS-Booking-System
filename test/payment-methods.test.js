@@ -109,3 +109,20 @@ test('the shop can offer the new methods with their payment details', () => {
     assert.equal(methods.find((m) => m.key === 'cashapp').payLink, 'https://cash.app/$biz');
     assert.equal(shop.paymentLabel('remittance'), 'Western Union / MoneyGram');
 });
+
+test('pay on site needs no details, is offered for bookings and kept out of the shop', () => {
+    const { isGatewayEnabled, isOnSiteGateway } = require('../server/services/paymentGateways');
+    const saved = normalizeGatewaySettings({ on_site: { enabled: true, instructions: 'Cash (J$ or US$) at the desk.' } });
+    assert.deepEqual(saved.on_site, { enabled: true, instructions: 'Cash (J$ or US$) at the desk.' });
+    const tenant = { default_payment_mode: 'on_site', payment_settings: { gateways: saved, shop: {} } };
+    assert.equal(isGatewayEnabled(tenant, 'on_site'), true);
+    assert.equal(isGatewayEnabled({ payment_settings: { gateways: { on_site: { enabled: false } } } }, 'on_site'), false);
+    assert.equal(isOnSiteGateway('on_site'), true);
+    assert.equal(isOnSiteGateway('zelle'), false);
+    assert.deepEqual(checkoutMethodsFor(tenant, {}), ['on_site']);
+    assert.equal(publicGatewaySummary(tenant).on_site.kind, 'offline');
+    assert.equal(gatewayCatalog().find((g) => g.key === 'on_site').bookingOnly, true);
+    const settings = shop.normalizeShopSettings({ paymentMethods: ['on_site', 'cash_on_pickup'] });
+    assert.deepEqual(settings.paymentMethods, ['cash_on_pickup']);
+    assert.deepEqual(shop.availablePaymentMethods(tenant, { ...settings, paymentMethods: ['on_site'] }, 'pickup'), []);
+});

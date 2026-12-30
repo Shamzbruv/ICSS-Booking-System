@@ -937,7 +937,10 @@
             const gw = badge.dataset.gwBadge;
             if (state[gw]) return;
             const detail = field(gw, 'link') || field(gw, 'handle');
-            state[gw] = [Boolean(field(gw, 'enabled')?.checked), detail ? detail.value.trim() : ''];
+            const enabled = Boolean(field(gw, 'enabled')?.checked);
+            // Pay on site needs no details: switched on means ready.
+            const offline = document.querySelector(`[data-gateway="${gw}"][data-offline]`);
+            state[gw] = [enabled, offline ? enabled : (detail ? detail.value.trim() : '')];
         });
         Object.entries(state).forEach(([gw, [enabled, configured]]) => {
             const label = enabled && configured ? 'Active' : configured ? 'Ready — switched off' : 'Not set up';
@@ -971,8 +974,9 @@
             return node;
         };
         const field = (label, input, help) => make('div', { className: 'form-group' }, make('label', { text: label }), input, help ? make('small', { className: 'gw-help', text: help }) : null);
-        catalog.filter((g) => g.kind === 'receipt' && !g.legacy && g.key !== 'lynk' && g.recipient).forEach((g) => {
-            const grid = make('div', { className: 'gw-grid' },
+        catalog.filter((g) => (g.kind === 'receipt' && !g.legacy && g.key !== 'lynk' && g.recipient) || g.kind === 'offline').forEach((g) => {
+            const offline = g.kind === 'offline';
+            const grid = offline ? null : make('div', { className: 'gw-grid' },
                 field(g.recipient.label, make('input', { type: 'text', className: 'form-control', 'data-gw': g.key, 'data-field': 'handle', placeholder: g.recipient.placeholder || '' })),
                 g.accountNameLabel ? field(g.accountNameLabel, make('input', { type: 'text', className: 'form-control', 'data-gw': g.key, 'data-field': 'accountName' })) : null,
                 g.location ? field(g.location.label, make('input', { type: 'text', className: 'form-control', 'data-gw': g.key, 'data-field': 'location', placeholder: g.location.placeholder || '' })) : null,
@@ -982,10 +986,12 @@
                     return select;
                 })()) : null
             );
-            const currencyHelp = g.currency
+            const currencyHelp = offline
+                ? 'Customers see the amount due in the service’s own currency (J$ or US$). Nothing is charged online.'
+                : g.currency
                 ? `Customers pay ${g.label} in ${g.currency === 'USD' ? 'US$' : 'J$'}. Services priced in ${g.currency === 'USD' ? 'J$' : 'US$'} are converted at the J$/US$ rate set by ICSS, and customers see both amounts.`
                 : 'Services priced in the other currency are converted at the J$/US$ rate set by ICSS, and customers see both amounts.';
-            const card = make('details', { className: 'gw-card', 'data-gateway': g.key },
+            const card = make('details', { className: 'gw-card', 'data-gateway': g.key, ...(offline ? { 'data-offline': '1' } : {}) },
                 make('summary', {},
                     make('span', { className: 'gw-title' },
                         make('span', { className: 'gw-logo', 'aria-hidden': 'true', text: g.icon || '💸' }),
@@ -996,7 +1002,9 @@
                     make('label', { className: 'gw-switch' }, make('input', { type: 'checkbox', 'data-gw': g.key, 'data-field': 'enabled' }), make('span', { text: `Enable ${g.label}` })),
                     grid,
                     make('small', { className: 'gw-help', text: currencyHelp }),
-                    field('Note shown to customers (optional)', make('textarea', { className: 'form-control', rows: '2', 'data-gw': g.key, 'data-field': 'instructions', placeholder: 'e.g. Put your booking reference in the payment note.' }))));
+                    offline
+                        ? field('What you accept (shown to customers)', make('textarea', { className: 'form-control', rows: '2', 'data-gw': g.key, 'data-field': 'instructions', placeholder: 'e.g. Cash (J$ or US$) or card at the front desk.' }), `Left empty, customers see: “${g.defaultInstructions || 'Pay in person when you arrive.'}”`)
+                        : field('Note shown to customers (optional)', make('textarea', { className: 'form-control', rows: '2', 'data-gw': g.key, 'data-field': 'instructions', placeholder: 'e.g. Put your booking reference in the payment note.' }))));
             host.append(card);
         });
     }
