@@ -859,7 +859,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
             <div className={styles.brand}>
               <div data-site-global="brand.logoUrl" className={styles.brandIcon}>
                 {tenant.branding?.logoUrl
-                  ? <img src={tenant.branding.logoUrl} alt={tenant.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />
+                  ? <img src={tenant.branding.logoUrl} alt={tenant.name} style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px', boxSizing: 'border-box', borderRadius: 'inherit' }} />
                   : <IconGlyph kind="brand" className={styles.iconGlyph} />}
               </div>
               <div className={styles.brandText}>

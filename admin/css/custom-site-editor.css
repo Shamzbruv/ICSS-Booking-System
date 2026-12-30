@@ -55,3 +55,6 @@
 }
 .site-mode-switch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; color: var(--text-dim); }
 .site-mode-switch[hidden] { display: none; }
+.cse-photo.cse-logo { aspect-ratio: auto; height: 96px; object-fit: contain; padding: 10px; background: repeating-conic-gradient(#f1f5f9 0% 25%, #fff 0% 50%) 50% / 16px 16px; }
+.cse-photo[hidden], .cse-logo-empty[hidden] { display: none; }
+.cse-logo-empty { display: grid; place-items: center; height: 96px; padding: 10px; border: 1px dashed var(--border); border-radius: 10px; color: var(--text-dim); font-size: 13px; text-align: center; }

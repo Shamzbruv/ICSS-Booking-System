@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import SharedBookingTheme from '../../themes/SharedBookingTheme';
 import s from './CustomSiteBooking.module.css';
 import { currencyOf, formatMoney, partyRules, servicePriceLabel } from '../../utils/servicePricing';
+import { isSafeMediaUrl } from '../siteSchema';
 
 const quoteOnRequest = (service) => {
   if (partyRules(service)) return servicePriceLabel(service);
@@ -53,16 +54,22 @@ const THEME = {
 export default function CustomSiteBooking({ tenant, services, homeHref }) {
   const preselectServiceId = new URLSearchParams(window.location.search).get('service');
   useEffect(() => { document.title = `Book with ${tenant.name}`; }, [tenant.name]);
+  // The business logo (Website Builder → Your website → Logo); without one, the site's ↗ mark.
+  const savedLogo = tenant.site?.brand ? tenant.site.brand.logoUrl : tenant.branding?.logoUrl;
+  const logo = isSafeMediaUrl(savedLogo) ? savedLogo : '';
+  const bookingTenant = { ...tenant, preselectServiceId, branding: { ...tenant.branding, logoUrl: logo || null } };
   return (
     <div className={s.page}>
       <header className={s.bar}>
         <a href={homeHref} className={s.brand}>
-          <span className={s.symbol} aria-hidden="true">↗</span>
+          {logo
+            ? <img className={s.logo} src={logo} alt="" />
+            : <span className={s.symbol} aria-hidden="true">↗</span>}
           <span>{tenant.name}</span>
         </a>
         <a href={homeHref} className={s.back}>← Back to website</a>
       </header>
-      <SharedBookingTheme tenant={{ ...tenant, preselectServiceId }} services={services} theme={THEME} />
+      <SharedBookingTheme tenant={bookingTenant} services={services} theme={THEME} />
       <footer className={s.footer}>
         <span>© {new Date().getFullYear()} {tenant.name}</span>
         <a href={homeHref}>Explore tours</a>

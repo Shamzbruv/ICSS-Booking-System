@@ -697,7 +697,7 @@ function customSiteState(row) {
 
 async function loadCustomSiteRow(tenantId) {
     const { rows } = await query(
-        `SELECT to_jsonb(tenants)->>'custom_site_key' AS custom_site_key, site_config,
+        `SELECT to_jsonb(tenants)->>'custom_site_key' AS custom_site_key, site_config, branding,
                 to_jsonb(tenants)->'custom_site_content' AS custom_site_content, to_jsonb(tenants)->'custom_site_draft' AS custom_site_draft
          FROM tenants WHERE id = $1`, [tenantId]);
     const row = rows[0];
@@ -706,6 +706,7 @@ async function loadCustomSiteRow(tenantId) {
 
 async function cleanCustomContent(row, values, tenantId) {
     return customSites.normalizeCustomContent(row.custom_site_key, values, {
+        tenant: row,
         ownsMedia: async (ids) => {
             const { rows } = await query(`SELECT id FROM tenant_media WHERE tenant_id = $1 AND kind = 'image' AND id = ANY($2::uuid[])`, [tenantId, ids]);
             return new Set(rows.map((r) => String(r.id).toLowerCase()));
@@ -743,9 +744,21 @@ router.post('/:slug/custom-site/publish', authenticate, requireTenantOwnership('
         const row = await loadCustomSiteRow(req.tenant.id);
         if (!row) return res.status(404).json({ error: 'This business uses the template website.' });
         const values = await cleanCustomContent(row, req.body?.values ?? row.custom_site_draft ?? {}, req.tenant.id);
-        await query(`UPDATE tenants SET custom_site_content = $1, custom_site_draft = NULL, updated_at = NOW() WHERE id = $2`, [JSON.stringify(values), req.tenant.id]);
+        // The logo is the business's own logo (booking page, Google, emails and the browser-tab icon), not page wording.
+        const logo = values['brand.logo'];
+        delete values['brand.logo'];
+        await query(
+            `UPDATE tenants SET custom_site_content = $1, custom_site_draft = NULL, updated_at = NOW(),
+                    site_config = CASE WHEN $3::text IS NULL THEN site_config
+                        ELSE jsonb_set(COALESCE(site_config, '{}'::jsonb), '{brand}', COALESCE(site_config->'brand', '{}'::jsonb) || jsonb_build_object('logoUrl', $3::text)) END,
+                    site_draft = CASE WHEN $3::text IS NULL OR site_draft IS NULL THEN site_draft
+                        ELSE jsonb_set(site_draft, '{brand}', COALESCE(site_draft->'brand', '{}'::jsonb) || jsonb_build_object('logoUrl', $3::text)) END,
+                    branding = CASE WHEN $3::text = '' THEN COALESCE(branding, '{}'::jsonb) - 'logoUrl' ELSE branding END
+             WHERE id = $2`,
+            [JSON.stringify(values), req.tenant.id, logo === undefined ? null : logo]);
         invalidateTenantCache(req.tenant.slug);
-        res.json({ success: true, message: 'Your website is live.', ...customSiteState({ ...row, custom_site_content: values, custom_site_draft: null }) });
+        const fresh = await loadCustomSiteRow(req.tenant.id);
+        res.json({ success: true, message: 'Your website is live.', ...customSiteState(fresh) });
     } catch (err) {
         if (err.status) return res.status(err.status).json({ error: err.message });
         console.error('[Tenants/Custom Site Publish]', err.message);

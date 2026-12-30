@@ -49,6 +49,10 @@ const SITES = {
         image: '/images/custom-sites/step-to-it/hero.webp',
         tours: STEP_TOURS,
         editable: [
+            { title: 'Logo & browser tab', fields: [
+                { key: 'brand.logo', label: 'Logo (also the icon in the browser tab)', type: 'logo', default: '' },
+                { key: 'brand.showName', label: 'Show the business name next to the logo', type: 'toggle', default: 'on' }
+            ] },
             { title: 'Top of the page', fields: [
                 text('hero.eyebrow', 'Small heading', 'THE ISLAND IS CALLING', 60),
                 title('hero.title', 'Main heading', 'Explore Jamaica\nwith *Step to It.*'),
@@ -262,15 +266,20 @@ function editableFields(key) {
     return (getCustomSite(key)?.editable || []).flatMap(section => section.fields);
 }
 
-/** The editor's description of the page: sections and fields, with defaults (contact from the business). */
+/** The business logo as a /media/<id> path, or '' (the logo is shared with the booking page, Google and the tab icon). */
+function siteLogo(tenant) {
+    const value = tenant?.site_config?.brand?.logoUrl ?? tenant?.branding?.logoUrl;
+    const match = /^(?:https:\/\/(?:www\.)?icssbookings\.com)?\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(String(value || ''));
+    return match ? `/media/${match[1].toLowerCase()}` : '';
+}
+
+/** The editor's description of the page: sections and fields, with defaults (contact and logo from the business). */
 function editorSchema(key, tenant) {
-    const contact = siteContact(tenant);
+    const contact = siteContact(tenant || {});
+    const fromBusiness = { 'contact.phone': contact.phone, 'contact.email': contact.email, 'brand.logo': siteLogo(tenant) };
     return (getCustomSite(key)?.editable || []).map(section => ({
         title: section.title,
-        fields: section.fields.map(field => ({
-            ...field,
-            default: field.key === 'contact.phone' ? contact.phone : field.key === 'contact.email' ? contact.email : field.default
-        }))
+        fields: section.fields.map(field => ({ ...field, default: fromBusiness[field.key] ?? field.default }))
     }));
 }
 
@@ -285,8 +294,8 @@ const MEDIA_URL = /^\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
  * the page's own wording (so later wording fixes still reach untouched fields). Photos must be
  * the business's own uploads: `ownsMedia(ids)` resolves to the set of ids that are its images.
  */
-async function normalizeCustomContent(key, input, { ownsMedia }) {
-    const fields = editableFields(key);
+async function normalizeCustomContent(key, input, { ownsMedia, tenant = {} }) {
+    const fields = editorSchema(key, tenant).flatMap(section => section.fields);
     if (!fields.length) throw badContent('This business does not have a custom website.');
     const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
     const values = {};
@@ -298,8 +307,12 @@ async function normalizeCustomContent(key, input, { ownsMedia }) {
         value = value.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim();
         if (field.type === 'toggle') {
             if (!['on', 'off'].includes(value)) throw badContent(`${field.label}: choose on or off.`);
-        } else if (field.type === 'photo') {
-            if (!value || value === field.default) continue;
+        } else if (field.type === 'photo' || field.type === 'logo') {
+            if (value === field.default) continue;
+            if (!value) {
+                if (field.type === 'logo') { values[field.key] = ''; continue; } // Remove the logo.
+                continue; // An emptied photo goes back to the page's own photo.
+            }
             const match = MEDIA_URL.exec(value);
             if (!match) throw badContent(`${field.label}: upload the photo again.`);
             photos.push({ field, id: match[1].toLowerCase() });
@@ -336,13 +349,13 @@ function applyText(html, key, content) {
     const types = Object.fromEntries(editableFields(key).map(field => [field.key, field.type]));
     return html.replace(/<(h1|h2|h3|p|span|div|strong|small)\b([^>]*\bdata-edit="([\w.]+)"[^>]*)>([\s\S]*?)<\/\1>/g, (whole, tag, attrs, field, inner) => {
         const value = content[field];
-        if (typeof value !== 'string' || !types[field] || ['photo', 'toggle', 'phone', 'email'].includes(types[field])) return whole;
+        if (typeof value !== 'string' || !types[field] || ['photo', 'logo', 'toggle', 'phone', 'email'].includes(types[field])) return whole;
         return `<${tag}${attrs}>${richHtml(value, { highlight: types[field] === 'title' })}</${tag}>`;
     });
 }
 
 /** The custom home page with this business's SEO head, booking link, services, contact details and saved edits. */
-function renderCustomHome(tenant, { key, head, bookUrl, services }) {
+function renderCustomHome(tenant, { key, head, bookUrl, services, logo = '' }) {
     const site = getCustomSite(key);
     const content = tenant.custom_site_content && typeof tenant.custom_site_content === 'object' ? tenant.custom_site_content : {};
     const serviceIds = Object.fromEntries(services.map(service => [String(service.name).toLowerCase(), service.id]));
@@ -352,6 +365,7 @@ function renderCustomHome(tenant, { key, head, bookUrl, services }) {
         transferService: site.transferService,
         tours: site.tours || [],
         content,
+        logo: /^\/media\/[0-9a-f-]{36}$/.test(logo) ? logo : '',
         contact: siteContact(tenant, content)
     };
     let html = applyText(readPage(site), key, content);
@@ -363,5 +377,5 @@ function renderCustomHome(tenant, { key, head, bookUrl, services }) {
 
 module.exports = {
     SITES, getCustomSite, parseReservations, applyCustomSite, applyReservationForSignup, claimReservedSites, renderCustomHome,
-    editorSchema, editableFields, normalizeCustomContent, richHtml, readPage
+    editorSchema, editableFields, normalizeCustomContent, richHtml, readPage, siteLogo
 };
