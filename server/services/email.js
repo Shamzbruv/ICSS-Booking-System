@@ -15,7 +15,7 @@ const { query } = require('../db/connection');
 const { tenantReplyAddress, normalizeEmail } = require('./tenantReplyEmail');
 const { bookingInvoiceAttachment } = require('./bookingInvoices');
 const { reviewUrl } = require('./bookingReviews');
-const { isReceiptGateway } = require('./paymentGateways');
+const { isReceiptGateway, isOnSiteGateway, readGatewaySettings, getGateway } = require('./paymentGateways');
 
 const { manageUrl } = require('./bookingReschedule');
 
@@ -445,6 +445,7 @@ async function sendBookingConfirmation(booking, tenant) {
                     ${booking.party_size ? `<p style="margin:6px 0;font-size:15px;"><strong>Group:</strong> ${escapeHtml(booking.pricing_note || `${booking.party_size}`)}</p>` : ''}
                     ${booking.is_after_hours_request ? `<p style="margin:6px 0;font-size:15px;"><strong>After-hours cost:</strong> ${escapeHtml(booking.service_currency || 'JMD')} ${Number(booking.after_hours_fee || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>` : ''}
                     ${booking.region ? `<p style="margin:6px 0;font-size:15px;"><strong>Location:</strong> ${booking.region}</p>` : ''}
+                    ${isOnSiteGateway(booking.payment_mode) ? `<p style="margin:6px 0;font-size:15px;"><strong>Payment:</strong> Pay on site. ${escapeHtml(readGatewaySettings(tenant, booking.payment_mode).instructions || getGateway(booking.payment_mode).defaultInstructions)}</p>` : ''}
                 </div>
                 ${(googleCalendarUrl || icsAttachment) ? `
                 <div style="background:#fffaf0;border:1px solid rgba(0,0,0,0.08);padding:18px 22px;margin:24px 0;border-radius:6px;">

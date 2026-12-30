@@ -277,7 +277,7 @@ async function createOrder(tenant, body, { assisted = false, user = null } = {})
         let paymentStatus = 'unpaid';
         let receipt = null;
         if (assisted) {
-            if (!['in_person', 'cash_on_pickup', 'cash_on_delivery'].includes(paymentMode) && !GATEWAYS[paymentMode]) paymentMode = 'in_person';
+            if (!['in_person', 'cash_on_pickup', 'cash_on_delivery'].includes(paymentMode) && (!GATEWAYS[paymentMode] || GATEWAYS[paymentMode].bookingOnly)) paymentMode = 'in_person';
             if (body?.mark_paid === true || paymentMode === 'in_person') paymentStatus = body?.mark_paid === false ? 'unpaid' : 'paid';
         } else if (priced.total > 0) {
             const allowed = shop.availablePaymentMethods(tenant, settings, priced.delivery.kind);
@@ -481,7 +481,7 @@ const owner = [authenticate, requireTenantOwnership('tenant_admin')];
 
 router.get('/settings', ...staff, async (req, res) => {
     const settings = shop.readShopSettings(req.tenant);
-    const gateways = Object.values(GATEWAYS).map((g) => ({ key: g.key, label: g.label, kind: g.kind, connected: isGatewayEnabled(req.tenant, g.key) }));
+    const gateways = Object.values(GATEWAYS).filter((g) => !g.bookingOnly).map((g) => ({ key: g.key, label: g.label, kind: g.kind, connected: isGatewayEnabled(req.tenant, g.key) }));
     res.json({
         settings,
         presets: shop.DELIVERY_PRESETS,

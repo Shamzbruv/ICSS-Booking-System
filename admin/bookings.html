@@ -223,7 +223,10 @@
         const note = (html) => `<div class="row-actions-note">${html}</div>`;
 
         if (b.status === 'confirmed') {
-            return row(
+            const collect = b.payment_mode === 'on_site' && Number(b.on_site_due) > 0
+                ? note(`🤝 Collect ${escHtml(`${b.on_site_currency === 'USD' ? 'US$' : b.on_site_currency === 'JMD' ? 'J$' : `${b.on_site_currency || ''} `}${Number(b.on_site_due).toLocaleString('en-US', { maximumFractionDigits: 2 })}`)} on site · Complete records it as paid`)
+                : '';
+            return collect + row(
                 actionButton({ variant: 'secondary', icon: ICON_CHECK, label: 'Complete', title: 'Mark this appointment as completed', id, status: 'completed' }),
                 actionButton({ variant: 'danger', icon: ICON_X, label: 'Cancel', title: 'Cancel this booking', id, action: 'cancel' })
             );

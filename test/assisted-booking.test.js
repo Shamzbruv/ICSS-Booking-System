@@ -484,3 +484,38 @@ test('customers choose among the methods the business offers; anything else is r
         state.tenantExtra = undefined;
     }
 });
+
+test('pay on site: confirmed straight away, collected when completed, unpaid on a no-show', async () => {
+    state.tenantExtra = { default_payment_mode: 'zelle', payment_settings: {
+        gateways: { zelle: { enabled: true, handle: 'pay@business.com' }, on_site: { enabled: true, instructions: 'Cash or card at the desk.' } },
+        checkout_methods: ['zelle', 'on_site']
+    } };
+    try {
+        state.service = { ...state.service, price: 8000, payment_requirement_type: 'full' };
+        const customer = { ...payload(), email: 'client@example.com' };
+        const booked = await post({ ...customer, payment_method: 'on_site' }, null, '/bookings');
+        assert.equal(booked.status, 201);
+        assert.equal(booked.data.booking.status, 'confirmed');
+        assert.equal(booked.data.booking.payment_mode, 'on_site');
+        assert.equal(booked.data.checkoutUrl, null);
+        assert.deepEqual(state.payments, [{ provider: 'on_site', amount: 8000, currency: 'JMD', status: 'pending' }]);
+        assert.equal(booked.data.paymentGateway.kind, 'offline');
+        assert.equal(booked.data.paymentGateway.instructions, 'Cash or card at the desk.');
+
+        // Switched off: no longer offered, so it is refused.
+        state.tenantExtra.payment_settings.gateways.on_site.enabled = false;
+        const off = await post({ ...customer, payment_method: 'on_site' }, null, '/bookings');
+        assert.equal(off.status, 400);
+    } finally {
+        state.tenantExtra = undefined;
+    }
+
+    existingBooking('on_site', 'confirmed');
+    assert.equal((await patchStatus('completed')).status, 200);
+    assert.deepEqual(state.payments.map((p) => p.status), ['paid', 'paid']);
+    assert.ok(state.audits.some((values) => values.includes('on_site_payment_collected')));
+
+    existingBooking('on_site', 'confirmed');
+    assert.equal((await patchStatus('no_show')).status, 200);
+    assert.deepEqual(state.payments.map((p) => p.status), ['failed', 'paid']);
+});

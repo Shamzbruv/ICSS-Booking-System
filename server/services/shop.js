@@ -160,7 +160,8 @@ function normalizeShopSettings(input = {}, existing = {}) {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest('Enter a valid email address for order alerts.');
     settings.orderEmail = email;
 
-    const validMethods = new Set([...Object.keys(GATEWAYS), ...Object.keys(OFFLINE_METHODS)]);
+    // Booking-only methods (Pay on site) stay out: the shop has its own cash on pickup / delivery.
+    const validMethods = new Set([...Object.keys(GATEWAYS).filter((key) => !GATEWAYS[key].bookingOnly), ...Object.keys(OFFLINE_METHODS)]);
     const methods = Array.isArray(merged.paymentMethods) ? merged.paymentMethods : [];
     settings.paymentMethods = [...new Set(methods.filter((m) => validMethods.has(m)))];
 
@@ -200,7 +201,7 @@ function availablePaymentMethods(tenant, settings, deliveryKind) {
             continue;
         }
         const gateway = GATEWAYS[key];
-        if (!gateway || !isGatewayEnabled(tenant, key)) continue;
+        if (!gateway || gateway.bookingOnly || !isGatewayEnabled(tenant, key)) continue;
         const entry = { key, label: gateway.label, kind: gateway.kind };
         if (key === 'manual') entry.instructions = tenant.bank_transfer_instructions || '';
         else {

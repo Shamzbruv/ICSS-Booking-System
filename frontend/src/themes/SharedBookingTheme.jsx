@@ -286,6 +286,11 @@ function resolvePaymentDetails(service, tenant, chosenMode) {
       calloutTitle = requirement === 'deposit' ? `${gatewayLabel} deposit required` : `Pay securely with ${gatewayLabel}`;
       calloutCopy = gateway.instructions || `You'll continue to ${gatewayLabel}'s secure checkout to pay ${dueLabel}. Your booking reference is included automatically.`;
       buttonLabel = requirement === 'deposit' ? `Continue to ${gatewayLabel} Deposit` : `Continue to ${gatewayLabel}`;
+    } else if (gateway?.kind === 'offline' && modeAvailable) {
+      calloutTitle = `Pay ${formatCurrency(dueToday, serviceCurrency)} on site`;
+      calloutCopy = `Nothing to pay now. Your booking is confirmed and you pay ${requirement === 'deposit' ? 'the deposit' : formatCurrency(dueToday, serviceCurrency)} in person when you arrive. ${gateway.instructions || ''}`.trim();
+      buttonLabel = 'Confirm Booking';
+      summaryLabel = requirement === 'deposit' ? 'Deposit due on site' : 'Due on site';
     } else if (gateway?.kind === 'receipt' && modeAvailable) {
       calloutTitle = `Pay ${dueLabel} with ${gatewayLabel}`;
       calloutCopy = walletInstructions(gateway, gatewayLabel, formatMoney(chargeAmount, chargeCurrency)) + (gateway.instructions ? ` ${gateway.instructions}` : '');
@@ -823,6 +828,8 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
               : 'Your requested time is pending approval. The business will confirm whether it is available.')
             : res.booking?.status === 'pending_manual_confirmation'
             ? 'Your booking is pending review. We will confirm it once your payment receipt is approved.'
+            : res.paymentGateway?.kind === 'offline'
+            ? `Please pay ${formatCurrency(res.paymentGateway.amount, res.paymentGateway.currency)} on site when you arrive. ${res.paymentGateway.instructions || ''} A confirmation email is on its way.`.replace(/\s+/g, ' ')
             : (theme.confirmationText || 'A confirmation email is on its way with all of your appointment details.')
         });
       }
@@ -1120,7 +1127,9 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                             <span className={styles.methodIcon} aria-hidden="true">{option?.icon || (option?.kind === 'link' || key === 'paypal' ? '💳' : '🧾')}</span>
                             <span className={styles.methodText}>
                               <strong>{methodLabel(tenant, key)}</strong>
-                              {option?.currency && <small>{option.currency === 'USD' ? 'Pay in US$' : 'Pay in J$'}</small>}
+                              {option?.kind === 'offline'
+                                ? <small>Cash or card when you arrive</small>
+                                : option?.currency && <small>{option.currency === 'USD' ? 'Pay in US$' : 'Pay in J$'}</small>}
                             </span>
                           </label>
                         );
