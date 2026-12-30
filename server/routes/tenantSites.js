@@ -14,7 +14,7 @@ const customSites = require('../services/customSites');
 async function findPublicTenant(slug) {
     if (!isTenantSlug(slug)) return null;
     const { rows } = await query(
-        `SELECT id, name, slug, branding, site_config, to_jsonb(tenants)->'shop_settings' AS shop_settings, is_test_account, to_jsonb(tenants)->>'custom_site_key' AS custom_site_key,
+        `SELECT id, name, slug, branding, site_config, to_jsonb(tenants)->'shop_settings' AS shop_settings, is_test_account, to_jsonb(tenants)->>'custom_site_key' AS custom_site_key, to_jsonb(tenants)->'custom_site_content' AS custom_site_content,
                 EXISTS (SELECT 1 FROM services WHERE tenant_id = tenants.id AND active = true) AS has_services
          FROM tenants WHERE slug = $1 AND active = true`, [slug]);
     return rows[0] || null;

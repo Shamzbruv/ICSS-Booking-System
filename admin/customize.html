@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/css/global-theme.css">
 <link rel="stylesheet" href="css/admin.css">
 <link rel="stylesheet" href="css/site-builder.css">
+<link rel="stylesheet" href="css/custom-site-editor.css">
 <link rel="icon" href="favicon.png">
 <style>
 .builder-page .page-header{margin-bottom:16px}
@@ -15,7 +16,7 @@
 .builder-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
 .builder-tabs button{padding:9px 16px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-dim);font-weight:600;cursor:pointer}
 .builder-tabs button.is-active{background:var(--primary);border-color:var(--primary);color:#fff}
-.builder-view[hidden]{display:none!important}
+.builder-view[hidden],#siteBuilderRoot[hidden],#customSiteRoot[hidden]{display:none!important}
 .customizer{display:grid;grid-template-columns:360px 1fr;gap:22px}
 .controls,.preview{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}
 .color-row{display:grid;grid-template-columns:1fr 52px;align-items:center;gap:12px;margin:12px 0;padding:7px 9px;border:2px solid transparent;border-radius:9px;transition:.18s ease}
@@ -75,17 +76,6 @@
     </div>
   </header>
 
-<section class="practice-privacy" id="customSiteNotice" aria-labelledby="customSiteNoticeTitle" hidden>
-    <div>
-        <p>Custom website active</p>
-        <h2 id="customSiteNoticeTitle">Your home page is a custom design</h2>
-        <p>ICSS built your home page by hand, so the template pages below do not change it. Your services, booking questions, booking widget colours, shop and bookings all work as normal. To change wording or photos on your home page, contact ICSS support.</p>
-    </div>
-    <div class="practice-privacy-actions">
-        <a class="btn btn-secondary" id="customSiteLink" target="_blank" rel="noopener noreferrer">View your website</a>
-    </div>
-</section>
-
 <section class="practice-privacy" id="practicePrivacy" aria-labelledby="practicePrivacyTitle" hidden>
     <div>
         <p data-practice-status>Medical template active</p>
@@ -106,6 +96,11 @@
   </div>
 
   <section class="builder-view" data-view-panel="site">
+    <div id="customSiteRoot" hidden></div>
+    <div class="site-mode-switch" id="templateBuilderNote" hidden>
+      <span>Booking page settings: your logo, booking page photos and Google listing. Your home page is edited in “Your website”.</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="backToCustomSite">← Back to your website</button>
+    </div>
     <div id="siteBuilderRoot"></div>
   </section>
 
@@ -140,16 +135,28 @@
 <script src="js/notifications.js" defer></script>
 <script src="js/guidedTour.js"></script>
 <script src="js/siteBuilder.js"></script>
+<script src="js/customSiteEditor.js"></script>
 <script>
 requireAuth();populateUserUI();
 const slug=getTenantSlug();
 
-// ── Custom-designed website notice ──────────────────────────────────────────
-fetch('/api/v1/public/tenant',{headers:{'X-Tenant-Slug':slug}}).then(r=>r.ok?r.json():null).then(t=>{
-    if(!t||!t.custom_site)return;
-    document.getElementById('customSiteLink').href='/'+encodeURIComponent(slug);
-    document.getElementById('customSiteNotice').hidden=false;
-}).catch(()=>{});
+// ── Custom-designed website: edit the real page ("Your website") ─────────────
+// Businesses with a hand-built home page edit its wording and photos in CustomSiteEditor. The template
+// builder below still holds the booking page content and Google settings, one click away.
+let customSiteEditor=null;
+const customSiteRoot=document.getElementById('customSiteRoot');
+const builderRoot=document.getElementById('siteBuilderRoot');
+const templateNote=document.getElementById('templateBuilderNote');
+function showCustomSite(){customSiteRoot.hidden=false;builderRoot.hidden=true;templateNote.hidden=true}
+function showTemplateBuilder(){customSiteRoot.hidden=true;builderRoot.hidden=false;templateNote.hidden=false;if(builder){builder.layoutFrame();builder.setTab('info')}}
+document.getElementById('backToCustomSite').addEventListener('click',showCustomSite);
+const customSiteCheck=fetch('/api/v1/public/tenant',{headers:{'X-Tenant-Slug':slug}}).then(r=>r.ok?r.json():null).then(t=>{
+    if(!t||!t.custom_site)return false;
+    customSiteEditor=new CustomSiteEditor({root:customSiteRoot,slug,apiFetch,getToken,onOpenTemplateBuilder:showTemplateBuilder});
+    showCustomSite();
+    document.querySelector('.page-subtitle').textContent='Edit the wording and photos on your website. Every change shows in the live preview, and nothing goes live until you press Publish.';
+    return true;
+}).catch(()=>false);
 
 // ── View tabs ────────────────────────────────────────────────────────────────
 let builder=null;
@@ -168,7 +175,7 @@ builder=new SiteBuilder({
     slug,
     previewBase:'/'+encodeURIComponent(slug),
     api:SiteBuilder.tenantApi(slug,apiFetch,getToken),
-    onReady:()=>maybeStartBuilderTour()
+    onReady:()=>customSiteCheck.then(custom=>{if(!custom)maybeStartBuilderTour()})
 });
 
 document.getElementById('bookingAppearanceBtn').addEventListener('click',()=>{setView('site');builder.focusedGlobal='booking.serviceSectionImageUrl';builder.setTab('info');builder.focusField(builder.focusedGlobal)});

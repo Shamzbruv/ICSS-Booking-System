@@ -679,6 +679,92 @@ router.delete('/:slug/site/draft', authenticate, requireTenantOwnership('tenant_
     }
 });
 
+// ── Custom-designed home page ("Your website" editor) ─────────────────────────
+// Businesses with a hand-built home page (services/customSites.js) edit its wording and photos here.
+const customSites = require('../../services/customSites');
+
+function customSiteState(row) {
+    const published = row.custom_site_content || {};
+    const draft = row.custom_site_draft || null;
+    return {
+        key: row.custom_site_key,
+        sections: customSites.editorSchema(row.custom_site_key, row),
+        published,
+        draft,
+        has_unpublished_changes: Boolean(draft) && JSON.stringify(draft) !== JSON.stringify(published)
+    };
+}
+
+async function loadCustomSiteRow(tenantId) {
+    const { rows } = await query(
+        `SELECT to_jsonb(tenants)->>'custom_site_key' AS custom_site_key, site_config,
+                to_jsonb(tenants)->'custom_site_content' AS custom_site_content, to_jsonb(tenants)->'custom_site_draft' AS custom_site_draft
+         FROM tenants WHERE id = $1`, [tenantId]);
+    const row = rows[0];
+    return row && customSites.getCustomSite(row.custom_site_key) ? row : null;
+}
+
+async function cleanCustomContent(row, values, tenantId) {
+    return customSites.normalizeCustomContent(row.custom_site_key, values, {
+        ownsMedia: async (ids) => {
+            const { rows } = await query(`SELECT id FROM tenant_media WHERE tenant_id = $1 AND kind = 'image' AND id = ANY($2::uuid[])`, [tenantId, ids]);
+            return new Set(rows.map((r) => String(r.id).toLowerCase()));
+        }
+    });
+}
+
+router.get('/:slug/custom-site', authenticate, requireTenantOwnership('tenant_admin'), async (req, res) => {
+    try {
+        const row = await loadCustomSiteRow(req.tenant.id);
+        if (!row) return res.status(404).json({ error: 'This business uses the template website.' });
+        res.set('Cache-Control', 'no-store').json(customSiteState(row));
+    } catch (err) {
+        console.error('[Tenants/Custom Site Load]', err.message);
+        res.status(500).json({ error: 'Failed to load your website.' });
+    }
+});
+
+router.put('/:slug/custom-site/draft', authenticate, requireTenantOwnership('tenant_admin'), async (req, res) => {
+    try {
+        const row = await loadCustomSiteRow(req.tenant.id);
+        if (!row) return res.status(404).json({ error: 'This business uses the template website.' });
+        const values = await cleanCustomContent(row, req.body?.values, req.tenant.id);
+        await query(`UPDATE tenants SET custom_site_draft = $1, updated_at = NOW() WHERE id = $2`, [JSON.stringify(values), req.tenant.id]);
+        res.json({ success: true, ...customSiteState({ ...row, custom_site_draft: values }) });
+    } catch (err) {
+        if (err.status) return res.status(err.status).json({ error: err.message });
+        console.error('[Tenants/Custom Site Draft]', err.message);
+        res.status(500).json({ error: 'Failed to save your draft.' });
+    }
+});
+
+router.post('/:slug/custom-site/publish', authenticate, requireTenantOwnership('tenant_admin'), async (req, res) => {
+    try {
+        const row = await loadCustomSiteRow(req.tenant.id);
+        if (!row) return res.status(404).json({ error: 'This business uses the template website.' });
+        const values = await cleanCustomContent(row, req.body?.values ?? row.custom_site_draft ?? {}, req.tenant.id);
+        await query(`UPDATE tenants SET custom_site_content = $1, custom_site_draft = NULL, updated_at = NOW() WHERE id = $2`, [JSON.stringify(values), req.tenant.id]);
+        invalidateTenantCache(req.tenant.slug);
+        res.json({ success: true, message: 'Your website is live.', ...customSiteState({ ...row, custom_site_content: values, custom_site_draft: null }) });
+    } catch (err) {
+        if (err.status) return res.status(err.status).json({ error: err.message });
+        console.error('[Tenants/Custom Site Publish]', err.message);
+        res.status(500).json({ error: 'Failed to publish your website.' });
+    }
+});
+
+router.delete('/:slug/custom-site/draft', authenticate, requireTenantOwnership('tenant_admin'), async (req, res) => {
+    try {
+        const row = await loadCustomSiteRow(req.tenant.id);
+        if (!row) return res.status(404).json({ error: 'This business uses the template website.' });
+        await query(`UPDATE tenants SET custom_site_draft = NULL, updated_at = NOW() WHERE id = $1`, [req.tenant.id]);
+        res.json({ success: true, ...customSiteState({ ...row, custom_site_draft: null }) });
+    } catch (err) {
+        console.error('[Tenants/Custom Site Discard]', err.message);
+        res.status(500).json({ error: 'Failed to discard the draft.' });
+    }
+});
+
 // ── Media Library ─────────────────────────────────────────────────────────────
 // Upload body is the raw file (Content-Type = file mime). Metadata travels in headers
 // so large videos don't have to be base64-encoded through JSON.
