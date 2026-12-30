@@ -915,6 +915,8 @@
             const config = { ...(GATEWAY_DEFAULTS[input.dataset.gw] || {}), ...(gateways[input.dataset.gw] || {}) };
             const value = config[input.dataset.field];
             if (input.type === 'checkbox') input.checked = Boolean(value);
+            // A dropdown never goes blank: with nothing saved yet it keeps its first choice.
+            else if (input.tagName === 'SELECT') input.value = [...input.options].some((o) => o.value === value) ? value : input.options[0]?.value ?? '';
             else input.value = value ?? '';
         });
         refreshGatewayBadges();

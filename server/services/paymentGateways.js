@@ -304,7 +304,7 @@ function normalizeGatewaySettings(input = {}, existing = {}) {
             next.referenceParam = referenceParam;
             next.merchantId = cleanString(raw.merchantId, 120);
             // The currency the link was set up to charge in (JMD unless the business says USD).
-            const linkCurrency = String(raw.currency ?? existing[key]?.currency ?? 'JMD').trim().toUpperCase() || 'JMD';
+            const linkCurrency = String(raw.currency || existing[key]?.currency || 'JMD').trim().toUpperCase();
             if (!['JMD', 'USD'].includes(linkCurrency)) throw new Error(`${gateway.label}: choose JMD or USD for the link currency.`);
             next.currency = linkCurrency;
             if (next.enabled && !link) {
@@ -319,7 +319,8 @@ function normalizeGatewaySettings(input = {}, existing = {}) {
             next.accountName = cleanString(raw.accountName, 120);
             if (gateway.location) next.location = cleanString(raw.location, 120);
             if (gateway.currencies) {
-                const chosen = String(raw.currency ?? existing[key]?.currency ?? gateway.currencies[0]).trim().toUpperCase();
+                // A blank choice (a form that never had one saved) keeps the saved currency, or the first one.
+                const chosen = String(raw.currency || existing[key]?.currency || gateway.currencies[0]).trim().toUpperCase();
                 if (!gateway.currencies.includes(chosen)) throw new Error(`${gateway.label}: choose ${gateway.currencies.join(' or ')}.`);
                 next.currency = chosen;
             }
