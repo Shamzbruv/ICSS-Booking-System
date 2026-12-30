@@ -134,7 +134,11 @@ function buildSiteMetadata(tenant, services, resolvedAssets, { siteBase = null }
     const formattedImage = Boolean(chosen?.mediaId || chosen?.data);
     const image = formattedImage ? imageUrl(tenant.slug, chosen, 'share-card.png', share ? 'photo' : cardBackground(site)) : chosen?.url;
     const logoUrl = logo?.data ? imageUrl(tenant.slug, logo, 'site-logo.png') : logo?.url;
-    const brand = { name, logo: logoUrl, image, formattedImage, location };
+    // Browser-tab and home-screen icons: square PNGs made from the uploaded logo (any shape or size).
+    const ownLogo = Boolean(logo?.mediaId || logo?.data);
+    const icon = ownLogo ? imageUrl(tenant.slug, logo, 'site-logo.png') : logo?.url;
+    const touchIcon = ownLogo ? imageUrl(tenant.slug, logo, 'apple-touch-icon.png', cardBackground(site)) : logo?.url;
+    const brand = { name, logo: logoUrl, icon, touchIcon, iconType: ownLogo ? 'image/png' : '', image, formattedImage, location };
     const indexable = isIndexable(tenant);
     const publishedPages = pageList(site);
     const pages = {};
@@ -220,7 +224,7 @@ function renderHead(metadata, page, slug) {
         meta('name', 'twitter:title', title), meta('name', 'twitter:description', description),
         meta('name', 'twitter:image', brand.image), meta('name', 'twitter:image:alt', brand.image && brand.name),
         meta('name', 'apple-mobile-web-app-title', brand.name),
-        brand.logo ? `<link rel="icon" href="${escapeHtml(brand.logo)}"><link rel="apple-touch-icon" href="${escapeHtml(brand.logo)}">` : '',
+        brand.icon ? `<link rel="icon"${brand.iconType ? ` type="${brand.iconType}" sizes="192x192"` : ''} href="${escapeHtml(brand.icon)}"><link rel="apple-touch-icon"${brand.iconType ? ' sizes="180x180"' : ''} href="${escapeHtml(brand.touchIcon)}">` : '',
         robots.startsWith('index') ? `<script type="application/ld+json">${safeJson(structuredData(metadata, page))}</script>` : '',
         `<script type="application/json" id="tenant-seo">${safeJson({ slug, pages: pageHeads })}</script>`
     ].filter(Boolean).join('\n');

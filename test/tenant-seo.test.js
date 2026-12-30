@@ -38,7 +38,7 @@ test('tenant search pages, branded previews and sitemap reflect public content o
     const app = express();
     app.get('/', handlers.homepage);
     app.get('/sitemap.xml', handlers.sitemap);
-    app.get(/^\/([a-z0-9-]{2,50})\/(share-card\.png|site-logo\.png)$/, handlers.shareCard);
+    app.get(/^\/([a-z0-9-]{2,50})\/(share-card\.png|site-logo\.png|apple-touch-icon\.png)$/, handlers.shareCard);
     app.get(/^\/([a-z0-9-]{2,50})(?:\/(home|about|gallery|book))?\/?$/, handlers.tenantPage);
     const server = app.listen(0, '127.0.0.1');
     await new Promise(resolve => server.once('listening', resolve));
@@ -82,7 +82,20 @@ test('tenant search pages, branded previews and sitemap reflect public content o
         ['https://images.example.com/preview.png']);
     const customCardHtml = await (await get('/glam-by-tia/book')).text();
     assert.match(customCardHtml, /property="og:image" content="https:\/\/images\.example\.com\/preview\.png"/);
-    assert.match(customCardHtml, /rel="icon" href="https:\/\/icssbookings\.com\/media\//);
+    // The browser-tab and home-screen icons are square PNGs made from the uploaded logo.
+    const icon = customCardHtml.match(/<link rel="icon" type="image\/png" sizes="192x192" href="([^"]+)">/);
+    const touch = customCardHtml.match(/<link rel="apple-touch-icon" sizes="180x180" href="([^"]+)">/);
+    assert.ok(icon && touch, 'tab and home-screen icons are linked');
+    assert.match(icon[1], /^https:\/\/icssbookings\.com\/glam-by-tia\/site-logo\.png\?v=[a-f0-9]+$/);
+    for (const [url, size] of [[icon[1], 192], [touch[1], 180]]) {
+        const parsed = new URL(url);
+        const response = await get(parsed.pathname + parsed.search);
+        assert.equal(response.status, 200, url);
+        assert.equal(response.headers.get('content-type'), 'image/png');
+        const meta = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+        assert.deepEqual([meta.width, meta.height], [size, size], url);
+        if (size === 180) assert.equal(meta.channels, 3, 'the home-screen icon has no transparent corners');
+    }
     await db.query(`UPDATE tenants SET site_config = $1 WHERE id = 2`, [
         JSON.stringify({ brand: { logoUrl: '/media/902a54c6-740f-4fa1-830a-c74a9b196a77' }, seo: { noIndex: true } })
     ]);

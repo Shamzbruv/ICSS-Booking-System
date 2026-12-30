@@ -201,7 +201,7 @@ app.get(new RegExp(`^/(?:${APP_ROUTES.join('|')})(?:/|$)`), (req, res) => {
 });
 
 // Public tenant websites get their own HTML metadata before React starts.
-app.get(/^\/([a-z0-9-]{2,50})\/(share-card\.png|site-logo\.png)$/, tenantSites.shareCard);
+app.get(/^\/([a-z0-9-]{2,50})\/(share-card\.png|site-logo\.png|apple-touch-icon\.png)$/, tenantSites.shareCard);
 app.get(/^\/([a-z0-9-]{2,50})(?:\/(home|about|gallery|book|shop|order))?\/?$/, tenantSites.tenantPage);
 
 // ─── 404 Handler ──────────────────────────────────────────────

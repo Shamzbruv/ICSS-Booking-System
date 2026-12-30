@@ -104,7 +104,7 @@ test('the custom home page links every tour to the real booking page and carries
     const { tours, ...rest } = data;
     assert.deepEqual(rest, {
         bookUrl: '/step-to-it/book', services: { 'river rafting': 'svc-1', 'airport transfer': 'svc-2' },
-        transferService: 'Airport Transfer', content: {}, contact: { phone: '+1 876 555 0100', email: '' }
+        transferService: 'Airport Transfer', content: {}, logo: '', contact: { phone: '+1 876 555 0100', email: '' }
     });
     assert.equal(tours.length, 6);
     // Every tour books the matching service by its real name.
@@ -187,4 +187,34 @@ test('website builder shows the custom page editor for custom sites', () => {
     assert.match(read('admin/js/customSiteEditor.js'), /custom-site`;[\s\S]*\$\{this\.base\}\/draft/);
     assert.match(read('server/assets/custom-sites/step-to-it-vacation-tours.html'), /has\('builder'\)&&window.parent!==window/);
     assert.match(read('server/assets/custom-sites/step-to-it-vacation-tours.html'), /e.origin!==location.origin/);
+});
+
+
+test('website builder: the logo is the business logo, shown in the page and used for the browser tab', async () => {
+    const mediaId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const current = `/media/${mediaId}`;
+    const tenant = { site_config: { brand: { logoUrl: `https://icssbookings.com${current}` } } };
+    assert.equal(sites.siteLogo(tenant), current);
+    assert.equal(sites.siteLogo({ branding: { logoUrl: 'https://evil.example/logo.png' } }), '');
+    const logoField = sites.editorSchema(KEY, tenant)[0].fields.find((f) => f.key === 'brand.logo');
+    assert.equal(logoField.default, current, 'the editor starts from the business logo');
+
+    const other = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
+    const owns = async (ids) => new Set(ids.filter((id) => [mediaId, other].includes(id)));
+    const clean = (values, t = tenant) => sites.normalizeCustomContent(KEY, values, { ownsMedia: owns, tenant: t });
+    assert.deepEqual(await clean({ 'brand.logo': current }), {}, 'an unchanged logo is not saved again');
+    assert.deepEqual(await clean({ 'brand.logo': `/media/${other}`, 'brand.showName': 'off' }), { 'brand.logo': `/media/${other}`, 'brand.showName': 'off' });
+    assert.deepEqual(await clean({ 'brand.logo': '' }), { 'brand.logo': '' }, 'an emptied logo removes it');
+    assert.deepEqual(await clean({ 'brand.logo': '' }, {}), {}, 'nothing to remove without a logo');
+    await assert.rejects(clean({ 'brand.logo': '/media/11111111-1111-4111-8111-111111111111' }), /no longer in your media library/);
+
+    const html = sites.renderCustomHome({ site_config: {} }, { key: KEY, head: '', bookUrl: '/s/book', services: [], logo: current });
+    assert.equal(JSON.parse(html.match(/<script type="application\/json" id="site-data">(.*?)<\/script>/s)[1]).logo, current);
+    const unsafe = sites.renderCustomHome({ site_config: {} }, { key: KEY, head: '', bookUrl: '/s/book', services: [], logo: 'javascript:alert(1)' });
+    assert.equal(JSON.parse(unsafe.match(/<script type="application\/json" id="site-data">(.*?)<\/script>/s)[1]).logo, '');
+
+    const routes = read('server/routes/v1/tenants.js');
+    assert.match(routes, /delete values\['brand\.logo'\]/, 'publish moves the logo out of the page wording');
+    assert.match(routes, /jsonb_build_object\('logoUrl', \$3::text\)/, 'publish saves it as the business logo');
+    assert.match(read('server/app.js'), /apple-touch-icon\\\.png/);
 });

@@ -150,27 +150,33 @@
             const wrap = h('div', { class: 'cse-field', 'data-key': field.key });
             const value = this.values[field.key];
 
-            if (field.type === 'photo') {
-                const img = h('img', { class: 'cse-photo', alt: '', src: value || field.default });
+            if (field.type === 'photo' || field.type === 'logo') {
+                const isLogo = field.type === 'logo';
+                const img = h('img', { class: isLogo ? 'cse-photo cse-logo' : 'cse-photo', alt: '', src: value || field.default, hidden: isLogo && !value });
+                const empty = isLogo ? h('div', { class: 'cse-logo-empty', hidden: Boolean(value), text: 'No logo yet. The ↗ mark is shown instead.' }) : null;
                 const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', class: 'sr-only', id });
-                const progress = h('small', { class: 'cse-help' });
-                const reset = h('button', { type: 'button', class: 'btn btn-secondary btn-sm', hidden: value === field.default, onClick: () => this.change(field.key, field.default) }, 'Use original photo');
+                const progress = h('small', { class: 'cse-help', text: isLogo ? 'PNG with a transparent background works best. It also becomes the small icon in the browser tab and on phone home screens.' : '' });
+                const reset = isLogo
+                    ? h('button', { type: 'button', class: 'btn btn-secondary btn-sm', hidden: !value, onClick: () => this.change(field.key, '') }, 'Remove logo')
+                    : h('button', { type: 'button', class: 'btn btn-secondary btn-sm', hidden: value === field.default, onClick: () => this.change(field.key, field.default) }, 'Use original photo');
                 file.addEventListener('change', async () => {
                     const chosen = file.files[0];
                     file.value = '';
                     if (!chosen) return;
                     try {
+                        const hint = progress.textContent;
                         progress.textContent = 'Uploading…';
-                        const url = await this.uploadPhoto(chosen, (pct) => { progress.textContent = `Uploading… ${pct}%`; });
-                        progress.textContent = '';
+                        const url = await this.uploadPhoto(chosen, (pct) => { progress.textContent = `Uploading… ${pct}%`; }, { logo: isLogo });
+                        progress.textContent = isLogo ? hint : '';
                         this.change(field.key, url);
                     } catch (err) {
                         progress.textContent = err.message || 'Upload failed. Please try again.';
                     }
                 });
-                this.inputs.set(field.key, { img, reset, focus: () => file.focus() });
-                wrap.append(h('span', { class: 'cse-label', text: field.label }), img,
-                    h('div', { class: 'cse-photo-actions' }, h('label', { class: 'btn btn-primary btn-sm', for: id }, '📷 Replace photo'), file, reset),
+                this.inputs.set(field.key, { img, empty, reset, focus: () => file.focus() });
+                const pick = isLogo ? (value ? '🖼️ Replace logo' : '🖼️ Upload logo') : '📷 Replace photo';
+                wrap.append(h('span', { class: 'cse-label', text: field.label }), img, empty,
+                    h('div', { class: 'cse-photo-actions' }, h('label', { class: 'btn btn-primary btn-sm', for: id }, pick), file, reset),
                     progress);
                 return wrap;
             }
@@ -209,8 +215,7 @@
                 const field = this.fields.get(key);
                 const value = this.values[key];
                 if (entry.img) {
-                    entry.img.src = value || field.default;
-                    entry.reset.hidden = !value || value === field.default;
+                    this.showPicture(field, entry, value);
                 } else if (entry.input?.type === 'checkbox') {
                     entry.input.checked = value !== 'off';
                 } else if (entry.input) {
@@ -221,11 +226,25 @@
             });
         }
 
+        showPicture(field, entry, value) {
+            if (field.type === 'logo') {
+                entry.img.hidden = !value;
+                if (value) entry.img.src = value;
+                entry.empty.hidden = Boolean(value);
+                entry.reset.hidden = !value;
+                const pick = entry.reset.parentElement?.querySelector('label');
+                if (pick) pick.textContent = value ? '🖼️ Replace logo' : '🖼️ Upload logo';
+                return;
+            }
+            entry.img.src = value || field.default;
+            entry.reset.hidden = !value || value === field.default;
+        }
+
         change(key, value) {
             this.values[key] = value;
             const entry = this.inputs.get(key);
             const field = this.fields.get(key);
-            if (entry?.img) { entry.img.src = value || field.default; entry.reset.hidden = !value || value === field.default; }
+            if (entry?.img) this.showPicture(field, entry, value);
             if (entry?.reset && !entry.img) entry.reset.hidden = value === field.default || field.type === 'phone' || field.type === 'email';
             this.sendToFrame();
             this.setStatus('saving');
@@ -276,21 +295,24 @@
         }
 
         // ── Photos ──────────────────────────────────────────────────────────────
-        async shrink(file) {
+        async shrink(file, { logo = false } = {}) {
             const bitmap = await createImageBitmap(file).catch(() => null);
             if (!bitmap) return { blob: file, width: undefined, height: undefined };
-            const scale = Math.min(1, 2400 / bitmap.width);
+            const edge = logo ? 1000 : 2400;
+            const scale = Math.min(1, edge / Math.max(bitmap.width, logo ? bitmap.height : 0));
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(bitmap.width * scale);
             canvas.height = Math.round(bitmap.height * scale);
             canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+            // Logos keep transparency (PNG/WebP); photos become compact JPEGs.
+            const type = logo && file.type !== 'image/jpeg' ? 'image/png' : 'image/jpeg';
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.86));
             return { blob: blob || file, width: canvas.width, height: canvas.height };
         }
 
-        async uploadPhoto(file, onProgress) {
+        async uploadPhoto(file, onProgress, options = {}) {
             if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Choose a JPG, PNG or WebP photo.');
-            const { blob, width, height } = await this.shrink(file);
+            const { blob, width, height } = await this.shrink(file, options);
             return new Promise((resolve, reject) => {
                 const xhr = new XMLHttpRequest();
                 xhr.open('POST', `/api/v1/tenants/${encodeURIComponent(this.slug)}/media`);
@@ -320,7 +342,7 @@
             const values = {};
             Object.entries(this.values).forEach(([key, value]) => {
                 const field = this.fields.get(key);
-                values[key] = value === '' && field && !['phone', 'email'].includes(field.type) ? field.default : value;
+                values[key] = value === '' && field && !['phone', 'email', 'logo'].includes(field.type) ? field.default : value;
             });
             this.frame.contentWindow?.postMessage({ type: 'icss:custom-content', values }, window.location.origin);
         }

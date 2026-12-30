@@ -3,6 +3,7 @@
   min-height: 68px; padding: 12px max(16px, calc((100vw - 1230px) / 2)); background: #fafaf5; border-bottom: 1px solid rgba(16, 46, 66, 0.08); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 900; font-size: 18px; letter-spacing: -0.03em; color: #102e42; text-decoration: none; min-width: 0; }
 .brand span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logo { flex: none; display: block; height: 40px; width: auto; max-width: 160px; object-fit: contain; }
 .symbol { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #c7f45b; color: #071e31; font-size: 24px; }
 .back { flex: none; font-size: 13px; font-weight: 800; color: #102e42; text-decoration: none; padding: 10px 14px; border: 1px solid #dbe4e3; border-radius: 7px; background: #fff; }
 .back:hover { background: #edf2e9; }

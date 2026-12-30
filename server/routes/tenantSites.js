@@ -109,7 +109,8 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
             if (!metadata.brand.image) metadata.brand.image = origin + customSite.image;
             const { rows: bookable } = await query('SELECT id, name FROM services WHERE tenant_id = $1 AND active = true ORDER BY created_at', [tenant.id]);
             const html = customSites.renderCustomHome(tenant, {
-                key: tenant.custom_site_key, head: renderHead(metadata, 'home', slug), bookUrl: host ? '/book' : `/${slug}/book`, services: bookable
+                key: tenant.custom_site_key, head: renderHead(metadata, 'home', slug), bookUrl: host ? '/book' : `/${slug}/book`, services: bookable,
+                logo: assets.logo?.mediaId ? `/media/${assets.logo.mediaId}` : ''
             });
             if (metadata.pages.home.robots.startsWith('noindex')) res.set('X-Robots-Tag', metadata.pages.home.robots);
             return res.set({ 'Cache-Control': 'no-cache', Vary: 'Host' }).type('html').send(html);
@@ -149,7 +150,8 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
         const tenant = await findPublicTenant(req.params[0]);
         if (!tenant) return notFound(res);
         const { logo, share } = await resolveAssets(tenant);
-        const logoOnly = req.params[1] === 'site-logo.png';
+        const touchIcon = req.params[1] === 'apple-touch-icon.png';
+        const logoOnly = touchIcon || req.params[1] === 'site-logo.png';
         const asset = logoOnly ? logo : share || logo;
         if (!asset?.mediaId && !asset?.data) return notFound(res);
         let data = asset.data;
@@ -164,7 +166,12 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
         let card;
         try {
             const source = sharp(data, { limitInputPixels: 25000000 }).autoOrient();
-            if (logoOnly) {
+            if (touchIcon) {
+                // Phones show transparent corners as black, so the home-screen icon sits on the site's background colour.
+                const inner = await source.resize(150, 150, { fit: 'contain', background: '#ffffff00' }).png().toBuffer();
+                card = await sharp({ create: { width: 180, height: 180, channels: 3, background: cardBackground(tenant.site_config) } })
+                    .composite([{ input: inner, gravity: 'centre' }]).removeAlpha().png().toBuffer();
+            } else if (logoOnly) {
                 card = await source.resize(192, 192, { fit: 'contain', background: '#ffffff00' }).png().toBuffer();
             } else if (share) {
                 card = await source.resize(CARD_WIDTH, CARD_HEIGHT, { fit: 'cover' }).flatten({ background: '#ffffff' }).png().toBuffer();
