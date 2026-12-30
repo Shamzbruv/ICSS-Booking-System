@@ -18,6 +18,24 @@ const { safeJson } = require('./tenantSeo');
 
 const ASSET_DIR = path.join(__dirname, '..', 'assets', 'custom-sites');
 
+const STEP_IMG = '/images/custom-sites/step-to-it/';
+
+// Field helpers for the "Your website" editor. Text defaults must match the page's own markup
+// (test/custom-sites.test.js checks this). In headings, a new line is a line break and *words* are highlighted.
+const text = (key, label, value, max = 120) => ({ key, label, type: 'text', default: value, max });
+const title = (key, label, value, max = 90) => ({ key, label, type: 'title', default: value, max });
+const para = (key, label, value, max = 500) => ({ key, label, type: 'textarea', default: value, max });
+const photo = (key, label, value) => ({ key, label, type: 'photo', default: value });
+
+const STEP_TOURS = [
+    { id: 'rafting', service: 'River Rafting', category: 'Unwind', image: 'tour0', description: 'Picture a gentle bamboo raft journey through lush, leafy Jamaican river scenery. A relaxing way to enjoy the island’s natural surroundings.' },
+    { id: 'tubing', service: 'River Tubing', category: 'Water adventure', image: 'tour1', description: 'Float along a tropical river, surrounded by green riverside views. Ask Dermain about the right tubing experience for your group.' },
+    { id: 'falls', service: 'Dunn’s River Falls', category: 'Iconic Jamaica', image: 'tour2', description: 'Discover the cascading limestone terraces and tropical scenery of one of Jamaica’s best-known natural landmarks. Enquire about a visit with your group.' },
+    { id: 'negril', service: 'Negril Sunset', category: 'Laid-back escape', image: 'tour3', description: 'Wind down by the Caribbean Sea as the sky turns gold. Explore an evening itinerary around Negril with your group.' },
+    { id: 'appleton', service: 'Appleton Estate', category: 'Culture & heritage', image: 'tour4', description: 'Discover Jamaica’s rum-making heritage and the landscape of the Nassau Valley. Ask Dermain to confirm the options available for your visit.' },
+    { id: 'atv', service: 'ATV Experiences', category: 'Outdoor adventure', image: 'tour5', description: 'Explore Jamaica’s tropical trails on an off-road adventure. Dermain can confirm suitable options, safety requirements and availability for your group.' }
+].map(tour => ({ ...tour, title: tour.service, photo: `${STEP_IMG}${tour.image}.webp` }));
+
 const contactChoice = {
     label: 'How should we contact you about your quote?', type: 'single', required: true,
     options: ['WhatsApp', 'Email', 'Phone call']
@@ -29,6 +47,60 @@ const SITES = {
         title: name => `${name} | Explore Jamaica`,
         description: 'Explore Jamaica with river rafting, river tubing, Dunn’s River Falls, Negril sunsets, Appleton Estate and ATV tours, plus airport transfers. Request a personalized quote.',
         image: '/images/custom-sites/step-to-it/hero.webp',
+        tours: STEP_TOURS,
+        editable: [
+            { title: 'Top of the page', fields: [
+                text('hero.eyebrow', 'Small heading', 'THE ISLAND IS CALLING', 60),
+                title('hero.title', 'Main heading', 'Explore Jamaica\nwith *Step to It.*'),
+                para('hero.intro', 'Introduction', 'Make every moment of your island getaway count. Discover rivers, waterfalls, sunsets and adventures — or let us help you get from the airport to your next destination.'),
+                photo('hero.photo', 'Main photo (also used in the closing banner)', `${STEP_IMG}hero.webp`)
+            ] },
+            { title: 'Tours section', fields: [
+                text('tours.eyebrow', 'Small heading', 'FIND YOUR ADVENTURE', 60),
+                title('tours.title', 'Heading', 'Six ways to experience\nthe real Jamaica.'),
+                para('tours.intro', 'Introduction', 'Pick a tour to see what your day could look like. Mix and match experiences, or request a quote for your group.'),
+                para('tours.note', 'Note under the tours', 'Photography is illustrative. Dermain confirms tour details, inclusions, rates, durations and availability for every request.', 300)
+            ] },
+            ...STEP_TOURS.map((tour, index) => ({ title: `Tour: ${tour.service}`, fields: [
+                text(`tour.${index}.title`, 'Tour name', tour.title, 60),
+                text(`tour.${index}.category`, 'Label on the photo', tour.category, 40),
+                para(`tour.${index}.description`, 'Description', tour.description, 400),
+                photo(`tour.${index}.photo`, 'Photo', tour.photo)
+            ] })),
+            { title: 'Airport transfers', fields: [
+                text('transfer.eyebrow', 'Small heading', 'FROM TOUCHDOWN TO TAKEOFF', 60),
+                title('transfer.title', 'Heading', 'Land in Jamaica.\n*Leave the ride to us.*'),
+                para('transfer.intro', 'Introduction', 'Request your airport transfer with your arrival date and time, passengers, luggage and destination. Need a ride back? Tell us that too.')
+            ] },
+            { title: 'Quote request', fields: [
+                text('quote.eyebrow', 'Small heading', 'LET\'S MAKE A PLAN', 60),
+                title('quote.title', 'Heading', 'Tell us about\nyour trip.'),
+                para('quote.intro', 'Introduction', 'Whether you’re planning a day out with friends or arriving with your family, send your details so Dermain can prepare the right quote.'),
+                text('quote.noteTitle', 'Tip heading', 'Travelling as a group?', 60),
+                para('quote.noteText', 'Tip text', 'Include everyone in your party and let us know if you want to combine experiences.', 300)
+            ] },
+            { title: 'How it works', fields: [
+                text('how.eyebrow', 'Small heading', 'HOW IT WORKS', 60),
+                title('how.title', 'Heading', 'From idea to island adventure.'),
+                para('how.intro', 'Introduction', 'A simple enquiry today could be the start of your next unforgettable trip.', 300),
+                text('how.1.title', 'Step 1 heading', 'Choose your experience', 60),
+                para('how.1.text', 'Step 1 text', 'Browse tours or choose an airport transfer.', 200),
+                text('how.2.title', 'Step 2 heading', 'Share your trip details', 60),
+                para('how.2.text', 'Step 2 text', 'Tell us your dates, group size and pickup or destination.', 200),
+                text('how.3.title', 'Step 3 heading', 'Confirm with Dermain', 60),
+                para('how.3.text', 'Step 3 text', 'Receive your personalized quote and confirm availability directly.', 200)
+            ] },
+            { title: 'Closing banner', fields: [
+                text('end.eyebrow', 'Small heading', 'YOUR JAMAICA STARTS HERE', 60),
+                title('end.title', 'Heading', 'Ready to step\ninto something new?')
+            ] },
+            { title: 'Contact & footer', fields: [
+                { key: 'contact.phone', label: 'Phone / WhatsApp number', type: 'phone', default: '' },
+                { key: 'contact.email', label: 'Email address', type: 'email', default: '' },
+                para('footer.tagline', 'Footer text (shown when no phone or email is set)', 'Send your trip details and we’ll get back to you with a personalized quote.', 300),
+                { key: 'photos.illustrative', label: 'Show “illustrative photography” notes (switch off once you use your own photos)', type: 'toggle', default: 'on' }
+            ] }
+        ],
         branding: {
             primaryColor: '#102e42', accentColor: '#c7f45b', location: 'Jamaica',
             bookingTagline: 'Tours and airport transfers across Jamaica'
@@ -174,23 +246,122 @@ async function claimReservedSites(transaction, env = process.env) {
     return applied;
 }
 
-/** The custom home page with this business's SEO head, booking link, services and contact details. */
+// ── Editable content ("Your website" editor in the Website Builder) ─────────────────────────────
+
+const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+/** Plain text to page markup: a new line is a line break; *words* are highlighted (headings only). */
+function richHtml(value, { highlight = true } = {}) {
+    return String(value).split('\n').map(line => {
+        const safe = escapeHtml(line);
+        return highlight ? safe.replace(/\*([^*]+)\*/g, '<em>$1</em>') : safe;
+    }).join('<br>');
+}
+
+function editableFields(key) {
+    return (getCustomSite(key)?.editable || []).flatMap(section => section.fields);
+}
+
+/** The editor's description of the page: sections and fields, with defaults (contact from the business). */
+function editorSchema(key, tenant) {
+    const contact = siteContact(tenant);
+    return (getCustomSite(key)?.editable || []).map(section => ({
+        title: section.title,
+        fields: section.fields.map(field => ({
+            ...field,
+            default: field.key === 'contact.phone' ? contact.phone : field.key === 'contact.email' ? contact.email : field.default
+        }))
+    }));
+}
+
+function badContent(message) {
+    return Object.assign(new Error(message), { status: 400 });
+}
+
+const MEDIA_URL = /^\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+
+/**
+ * Clean what the editor sends. Only fields the page has are kept, and only when they differ from
+ * the page's own wording (so later wording fixes still reach untouched fields). Photos must be
+ * the business's own uploads: `ownsMedia(ids)` resolves to the set of ids that are its images.
+ */
+async function normalizeCustomContent(key, input, { ownsMedia }) {
+    const fields = editableFields(key);
+    if (!fields.length) throw badContent('This business does not have a custom website.');
+    const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+    const values = {};
+    const photos = [];
+    for (const field of fields) {
+        if (source[field.key] === undefined || source[field.key] === null) continue;
+        let value = String(source[field.key]).replace(/\r\n?/g, '\n');
+        if (field.type === 'text' || field.type === 'phone' || field.type === 'email') value = value.replace(/\s+/g, ' ');
+        value = value.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim();
+        if (field.type === 'toggle') {
+            if (!['on', 'off'].includes(value)) throw badContent(`${field.label}: choose on or off.`);
+        } else if (field.type === 'photo') {
+            if (!value || value === field.default) continue;
+            const match = MEDIA_URL.exec(value);
+            if (!match) throw badContent(`${field.label}: upload the photo again.`);
+            photos.push({ field, id: match[1].toLowerCase() });
+            value = `/media/${match[1].toLowerCase()}`;
+        } else if (field.type === 'phone') {
+            if (value && !/^\+?[\d\s().-]{7,25}$/.test(value)) throw badContent('Enter the phone number with digits only, e.g. +1 876 555 0100.');
+        } else if (field.type === 'email') {
+            value = value.toLowerCase();
+            if (value && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(value)) throw badContent('Enter a valid email address.');
+        } else {
+            if (!value) continue; // An emptied text goes back to the page's own wording.
+            if (value.length > field.max) throw badContent(`${field.label} is too long (${value.length} of ${field.max} characters).`);
+        }
+        if (field.type !== 'phone' && field.type !== 'email' && value === field.default) continue;
+        values[field.key] = value;
+    }
+    if (photos.length) {
+        const owned = await ownsMedia([...new Set(photos.map(p => p.id))]);
+        const missing = photos.find(p => !owned.has(p.id));
+        if (missing) throw badContent(`${missing.field.label}: that photo is no longer in your media library. Upload it again.`);
+    }
+    return values;
+}
+
+function siteContact(tenant, content = {}) {
+    const contact = tenant.site_config?.contact || {};
+    const phone = content['contact.phone'] ?? String(contact.whatsapp || contact.phone || '');
+    const email = content['contact.email'] ?? (/^[^\s@<>]+@[^\s@<>]+$/.test(contact.email || '') ? contact.email : '');
+    return { phone: String(phone).slice(0, 40), email: String(email).slice(0, 254) };
+}
+
+/** Put saved wording into the page's marked elements (data-edit="key"). Marked elements hold no nested tag of their own kind. */
+function applyText(html, key, content) {
+    const types = Object.fromEntries(editableFields(key).map(field => [field.key, field.type]));
+    return html.replace(/<(h1|h2|h3|p|span|div|strong|small)\b([^>]*\bdata-edit="([\w.]+)"[^>]*)>([\s\S]*?)<\/\1>/g, (whole, tag, attrs, field, inner) => {
+        const value = content[field];
+        if (typeof value !== 'string' || !types[field] || ['photo', 'toggle', 'phone', 'email'].includes(types[field])) return whole;
+        return `<${tag}${attrs}>${richHtml(value, { highlight: types[field] === 'title' })}</${tag}>`;
+    });
+}
+
+/** The custom home page with this business's SEO head, booking link, services, contact details and saved edits. */
 function renderCustomHome(tenant, { key, head, bookUrl, services }) {
     const site = getCustomSite(key);
-    const contact = tenant.site_config?.contact || {};
+    const content = tenant.custom_site_content && typeof tenant.custom_site_content === 'object' ? tenant.custom_site_content : {};
     const serviceIds = Object.fromEntries(services.map(service => [String(service.name).toLowerCase(), service.id]));
     const data = {
         bookUrl,
         services: serviceIds,
         transferService: site.transferService,
-        contact: {
-            phone: String(contact.whatsapp || contact.phone || '').slice(0, 40),
-            email: /^[^\s@<>]+@[^\s@<>]+$/.test(contact.email || '') ? contact.email : ''
-        }
+        tours: site.tours || [],
+        content,
+        contact: siteContact(tenant, content)
     };
-    return readPage(site)
+    let html = applyText(readPage(site), key, content);
+    if (content['photos.illustrative'] === 'off') html = html.replace('<body>', '<body data-hide-illustrative>');
+    return html
         .replace('<!-- SITE_HEAD -->', () => head)
         .replace('__SITE_DATA__', () => safeJson(data));
 }
 
-module.exports = { SITES, getCustomSite, parseReservations, applyCustomSite, applyReservationForSignup, claimReservedSites, renderCustomHome };
+module.exports = {
+    SITES, getCustomSite, parseReservations, applyCustomSite, applyReservationForSignup, claimReservedSites, renderCustomHome,
+    editorSchema, editableFields, normalizeCustomContent, richHtml, readPage
+};

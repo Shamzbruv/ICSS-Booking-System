@@ -101,10 +101,14 @@ test('the custom home page links every tour to the real booking page and carries
     assert.match(html, /<title>Step to It<\/title>/);
     assert.doesNotMatch(html, /noindex|__SITE_DATA__|<!-- SITE_HEAD -->|data:image|id="operator"|messageDialog|localStorage/);
     const data = JSON.parse(html.match(/<script type="application\/json" id="site-data">(.*?)<\/script>/s)[1]);
-    assert.deepEqual(data, {
+    const { tours, ...rest } = data;
+    assert.deepEqual(rest, {
         bookUrl: '/step-to-it/book', services: { 'river rafting': 'svc-1', 'airport transfer': 'svc-2' },
-        transferService: 'Airport Transfer', contact: { phone: '+1 876 555 0100', email: '' }
+        transferService: 'Airport Transfer', content: {}, contact: { phone: '+1 876 555 0100', email: '' }
     });
+    assert.equal(tours.length, 6);
+    // Every tour books the matching service by its real name.
+    for (const tour of tours) assert.ok(sites.SITES[KEY].services.some((service) => service.name === tour.service), tour.service);
     for (const image of ['hero', 'tour0', 'tour5']) assert.ok(fs.existsSync(path.join(root, 'public/images/custom-sites/step-to-it', image + '.webp')));
 });
 
@@ -117,4 +121,70 @@ test('routes, provisioning and the booking page are wired to the custom site', (
     assert.match(read('server/routes/v1/public.js'), /custom_site: Boolean\(getCustomSite/);
     assert.match(read('frontend/src/pages/PublicBookingPage/PublicBookingPage.jsx'), /CustomSiteBooking/);
     assert.doesNotMatch(read('server/services/customSites.js'), /@gmail\.com/i, 'customer emails stay out of the repository');
+});
+
+
+test('website builder: every editable field matches the page, and saved wording and photos are applied safely', async () => {
+    const page = sites.readPage(sites.SITES[KEY]);
+    const fields = sites.editableFields(KEY);
+    const textFields = fields.filter((field) => ['text', 'title', 'textarea'].includes(field.type) && !field.key.startsWith('tour.'));
+    for (const field of textFields) {
+        const match = page.match(new RegExp(`<(\\w+)\\b[^>]*data-edit="${field.key.replace(/\./g, '\\.')}"[^>]*>([\\s\\S]*?)</\\1>`));
+        assert.ok(match, `page marks ${field.key}`);
+        assert.equal(match[2].replace(/&#39;/g, "'"), sites.richHtml(field.default, { highlight: field.type === 'title' }).replace(/&#39;/g, "'"), `default wording of ${field.key}`);
+    }
+    assert.equal(new Set(fields.map((f) => f.key)).size, fields.length, 'field keys are unique');
+
+    const mediaId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const owns = async (ids) => new Set(ids.filter((id) => id === mediaId));
+    const values = await sites.normalizeCustomContent(KEY, {
+        'hero.title': 'Feel *Jamaica*\nwith us <script>',
+        'hero.intro': '  Make every moment of your island getaway count. Discover rivers, waterfalls, sunsets and adventures — or let us help you get from the airport to your next destination.  ',
+        'tour.2.title': 'Dunn’s River Falls & Blue Hole',
+        'tour.2.photo': `/media/${mediaId.toUpperCase()}`,
+        'hero.photo': '/images/custom-sites/step-to-it/hero.webp',
+        'tours.intro': '',
+        'contact.phone': '+1 (876) 555-0100',
+        'photos.illustrative': 'off',
+        'made.up': 'ignored'
+    }, { ownsMedia: owns });
+    assert.deepEqual(values, {
+        'hero.title': 'Feel *Jamaica*\nwith us <script>',
+        'tour.2.title': 'Dunn’s River Falls & Blue Hole',
+        'tour.2.photo': `/media/${mediaId}`,
+        'contact.phone': '+1 (876) 555-0100',
+        'photos.illustrative': 'off'
+    }, 'unchanged, emptied and unknown fields are dropped');
+
+    const refuse = (input, pattern) => assert.rejects(sites.normalizeCustomContent(KEY, input, { ownsMedia: owns }), pattern);
+    await refuse({ 'hero.photo': '/media/11111111-1111-4111-8111-111111111111' }, /no longer in your media library/);
+    await refuse({ 'hero.photo': 'https://evil.example/x.png' }, /upload the photo again/);
+    await refuse({ 'hero.eyebrow': 'x'.repeat(61) }, /too long/);
+    await refuse({ 'contact.email': 'not-an-email' }, /valid email/);
+    await refuse({ 'contact.phone': 'call me' }, /phone number/);
+    await refuse({ 'photos.illustrative': 'maybe' }, /on or off/);
+    await assert.rejects(sites.normalizeCustomContent('nope', {}, { ownsMedia: owns }), /custom website/);
+
+    const html = sites.renderCustomHome({ site_config: {}, custom_site_content: values }, { key: KEY, head: '', bookUrl: '/s/book', services: [] });
+    assert.match(html, /<h1 data-edit="hero.title">Feel <em>Jamaica<\/em><br>with us &lt;script&gt;<\/h1>/);
+    assert.doesNotMatch(html, /with us <script>/);
+    assert.match(html, /<body data-hide-illustrative>/);
+    assert.match(html, /data-edit="hero.intro">Make every moment/, 'untouched wording stays');
+    const data = JSON.parse(html.match(/<script type="application\/json" id="site-data">(.*?)<\/script>/s)[1]);
+    assert.equal(data.content['tour.2.photo'], `/media/${mediaId}`);
+    assert.deepEqual(data.contact, { phone: '+1 (876) 555-0100', email: '' });
+
+    const schema = sites.editorSchema(KEY, { site_config: { contact: { phone: '876-555-0199', email: 'hi@example.com' } } });
+    const contact = schema.find((section) => section.title === 'Contact & footer').fields;
+    assert.equal(contact.find((f) => f.key === 'contact.phone').default, '876-555-0199');
+    assert.equal(contact.find((f) => f.key === 'contact.email').default, 'hi@example.com');
+    assert.ok(!JSON.stringify(schema).includes('=>'));
+});
+
+test('website builder shows the custom page editor for custom sites', () => {
+    const builder = read('admin/customize.html');
+    assert.match(builder, /CustomSiteEditor/);
+    assert.match(read('admin/js/customSiteEditor.js'), /custom-site`;[\s\S]*\$\{this\.base\}\/draft/);
+    assert.match(read('server/assets/custom-sites/step-to-it-vacation-tours.html'), /has\('builder'\)&&window.parent!==window/);
+    assert.match(read('server/assets/custom-sites/step-to-it-vacation-tours.html'), /e.origin!==location.origin/);
 });
