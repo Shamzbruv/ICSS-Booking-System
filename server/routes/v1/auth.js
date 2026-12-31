@@ -232,6 +232,37 @@ router.post('/existing-account-setup', authLimiter, async (req, res) => {
     }
 });
 
+// A separately provisioned, short-lived operator grant can read the contact needed
+// to issue an invoice. A customer's private account setup link cannot use this endpoint.
+router.post('/billing-contact-lookup', authLimiter, async (req, res) => {
+    const { findAccountSetup } = require('../../services/privateAccountSetup');
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+    const invite = findAccountSetup(req.body?.token, { PRIVATE_ACCOUNT_SETUP: process.env.PRIVATE_BILLING_CONTACT_LOOKUP });
+    if (!invite) return res.status(404).json({ error: 'Billing contact lookup is unavailable.' });
+    try {
+        const { rows: [contact] } = await query(
+            `WITH active_admins AS (
+                 SELECT u.email FROM users u JOIN tenants t ON t.id = u.tenant_id
+                 WHERE t.slug = $1 AND t.active = true AND NOT t.is_test_account
+                   AND u.active = true AND u.role = 'tenant_admin'
+             ), registered_contact AS (
+                 SELECT a.email FROM active_admins a JOIN pending_signups p
+                   ON p.tenant_slug = $1 AND LOWER(p.admin_email) = LOWER(a.email) AND p.status = 'provisioned'
+                 ORDER BY p.created_at DESC LIMIT 1
+             )
+             SELECT email FROM registered_contact
+             UNION ALL
+             SELECT MIN(email) FROM active_admins WHERE NOT EXISTS (SELECT 1 FROM registered_contact)
+             HAVING COUNT(*) = 1`,
+            [invite.slug]);
+        if (!contact?.email) return res.status(404).json({ error: 'A single active account contact could not be verified.' });
+        res.json({ email: contact.email });
+    } catch (err) {
+        console.error('[Auth/BillingContactLookup]', err.code || err.name);
+        res.status(500).json({ error: 'Billing contact lookup could not be completed.' });
+    }
+});
+
 // POST /api/v1/auth/forgot-password
 router.post('/forgot-password', authLimiter, async (req, res) => {
     const { email, tenant_slug, tenantSlug } = req.body;
