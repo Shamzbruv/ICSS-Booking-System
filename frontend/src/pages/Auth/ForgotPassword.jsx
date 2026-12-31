@@ -3,7 +3,10 @@ import { api } from '../../api';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
-  const [tenantSlug, setTenantSlug] = useState('');
+  const [tenantSlug, setTenantSlug] = useState(() => {
+    const slug = new URLSearchParams(window.location.search).get('tenant') || '';
+    return /^[a-z0-9-]{2,50}$/.test(slug) ? slug : '';
+  });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');

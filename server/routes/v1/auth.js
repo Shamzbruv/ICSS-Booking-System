@@ -182,6 +182,38 @@ router.get('/me', authenticate, async (req, res) => {
     }
 });
 
+// An invitation links to the account's standard sign-in and email recovery. It cannot sign in a user.
+router.post('/existing-account-setup', authLimiter, async (req, res) => {
+    const { findAccountSetup, scheduledInvoice } = require('../../services/privateAccountSetup');
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+    const invite = findAccountSetup(req.body?.token);
+    if (!invite) return res.status(404).json({ error: 'This account setup link is invalid or has expired.' });
+    try {
+        const { rows: [tenant] } = await query(
+            `SELECT t.name, t.slug, t.subscription_status, t.billing_method,
+                    t.created_at + make_interval(days => $2::int) AS trial_ends_at,
+                    (NULLIF(t.paypal_subscription_id, '') IS NOT NULL OR NULLIF(t.stripe_subscription_id, '') IS NOT NULL)
+                      AND COALESCE(t.subscription_status, 'trial') NOT IN ('canceled', 'expired') AS has_online_subscription
+             FROM tenants t
+             WHERE t.slug = $1 AND t.active = true AND NOT t.is_test_account
+               AND EXISTS (SELECT 1 FROM users u WHERE u.tenant_id = t.id AND u.role = 'tenant_admin' AND u.active = true)`,
+            [invite.slug, invite.trialDays]);
+        if (!tenant) return res.status(404).json({ error: 'This account setup link is invalid or has expired.' });
+        const isTrial = tenant.subscription_status === 'trial' && invite.trialDays > 0;
+        res.json({
+            name: tenant.name,
+            signInUrl: '/admin/login.html?tenant=' + encodeURIComponent(tenant.slug),
+            resetUrl: '/forgot-password?tenant=' + encodeURIComponent(tenant.slug),
+            trialEndsAt: isTrial ? tenant.trial_ends_at : null,
+            invoice: scheduledInvoice(invite.invoice, tenant, isTrial ? tenant.trial_ends_at : null),
+            existingPaymentSetup: Boolean(tenant.has_online_subscription)
+        });
+    } catch (err) {
+        console.error('[Auth/ExistingAccountSetup]', err.code || err.name);
+        res.status(500).json({ error: 'Account setup could not be loaded. Please try again.' });
+    }
+});
+
 // POST /api/v1/auth/forgot-password
 router.post('/forgot-password', authLimiter, async (req, res) => {
     const { email, tenant_slug, tenantSlug } = req.body;

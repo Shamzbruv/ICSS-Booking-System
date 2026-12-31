@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-JM">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Account setup | ICSS Bookings</title>
+  <style>
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8f7f1; color: #173d31; font: 1rem/1.55 system-ui,sans-serif; }
+    main { max-width: 640px; margin: clamp(36px,9vw,96px) auto; padding: clamp(20px,5vw,40px); background: #fffefa; border: 1px solid #d6ddd1; border-radius: 18px; }
+    h1 { font: 400 clamp(2rem,5vw,3rem)/1.04 Georgia,serif; margin: .4em 0 .5em; }
+    h2 { font: 400 1.5rem Georgia,serif; margin: 0; }
+    p { margin: .5em 0 0; }
+    .eyebrow { font-size: .82rem; font-weight: 700; color: #4f685b; }
+    section { margin-top: 22px; padding-top: 18px; border-top: 1px solid #d6ddd1; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; }
+    a { min-height: 44px; display: inline-flex; align-items: center; color: #173d31; font-weight: 700; text-underline-offset: 3px; }
+    .primary { background: #173d31; color: white; text-decoration: none; padding: 8px 14px; border-radius: 8px; }
+    a:focus-visible { outline: 3px solid #5d865f; outline-offset: 3px; }
+    @media (max-width: 690px) { main { margin-inline: 14px; } }
+  </style>
+  <script defer src="/js/account-setup.js"></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">ICSS Bookings · Private account setup</p>
+    <h1 id="name">Finish setting up your account</h1>
+    <p id="result" role="status" aria-live="polite">Checking your setup link…</p>
+    <noscript><p>Turn on JavaScript to open your private setup link.</p></noscript>
+    <div id="account" hidden>
+      <section aria-labelledby="access-title">
+        <h2 id="access-title">Get into your dashboard</h2>
+        <p>Sign in with the email you used to register. If you’re having trouble, request a secure password reset at that same email address.</p>
+        <div class="actions"><a class="primary" id="sign-in">Sign in</a><a id="reset">Reset password</a></div>
+      </section>
+      <section aria-labelledby="billing-title">
+        <h2 id="billing-title">Trial and billing</h2>
+        <p id="trial" hidden></p>
+        <p id="billing"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

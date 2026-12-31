@@ -84,6 +84,9 @@
         (function hydrateProvisioningHint() {
             const params = new URLSearchParams(window.location.search);
             const fresh  = params.get('fresh');
+            const requestedTenant = params.get('tenant');
+            const tenantSlug = /^[a-z0-9-]{2,50}$/.test(requestedTenant || '') ? requestedTenant : '';
+            if (tenantSlug) document.getElementById('loginSlug').value = tenantSlug;
             let hint = null;
 
             try {
@@ -98,7 +101,7 @@
             if (hint.email) {
                 document.getElementById('loginEmail').value = hint.email;
             }
-            if (hint.tenantSlug) {
+            if (hint.tenantSlug && !tenantSlug) {
                 document.getElementById('loginSlug').value = hint.tenantSlug;
             }
 
