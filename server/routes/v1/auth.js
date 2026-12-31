@@ -190,7 +190,7 @@ router.post('/existing-account-setup', authLimiter, async (req, res) => {
     if (!invite) return res.status(404).json({ error: 'This account setup link is invalid or has expired.' });
     try {
         const { rows: [tenant] } = await query(
-            `SELECT t.name, t.slug, t.subscription_status, t.billing_method,
+            `SELECT t.name, t.slug, t.subscription_status, t.paypal_subscription_id,
                     t.created_at + make_interval(days => $2::int) AS trial_ends_at,
                     (NULLIF(t.paypal_subscription_id, '') IS NOT NULL OR NULLIF(t.stripe_subscription_id, '') IS NOT NULL)
                       AND COALESCE(t.subscription_status, 'trial') NOT IN ('canceled', 'expired') AS has_online_subscription
@@ -200,13 +200,31 @@ router.post('/existing-account-setup', authLimiter, async (req, res) => {
             [invite.slug, invite.trialDays]);
         if (!tenant) return res.status(404).json({ error: 'This account setup link is invalid or has expired.' });
         const isTrial = tenant.subscription_status === 'trial' && invite.trialDays > 0;
+        let paypalStatus = null;
+        let paypalNextBillingAt = null;
+        if (tenant.paypal_subscription_id && tenant.has_online_subscription) {
+            try {
+                const subscription = await require('../../services/paypalApi').getSubscription(tenant.paypal_subscription_id);
+                const status = subscription.status;
+                paypalStatus = ['ACTIVE', 'APPROVED', 'APPROVAL_PENDING', 'SUSPENDED', 'CANCELLED', 'EXPIRED'].includes(status)
+                    ? status : 'UNKNOWN';
+                const nextBilling = subscription.billing_info?.next_billing_time;
+                if (typeof nextBilling === 'string' && Number.isFinite(Date.parse(nextBilling))) {
+                    paypalNextBillingAt = new Date(nextBilling).toISOString();
+                }
+            } catch (err) {
+                paypalStatus = err.status === 404 ? 'NOT_FOUND' : 'UNVERIFIED';
+            }
+        }
         res.json({
             name: tenant.name,
             signInUrl: '/admin/login.html?tenant=' + encodeURIComponent(tenant.slug),
             resetUrl: '/forgot-password?tenant=' + encodeURIComponent(tenant.slug),
             trialEndsAt: isTrial ? tenant.trial_ends_at : null,
             invoice: scheduledInvoice(invite.invoice, tenant, isTrial ? tenant.trial_ends_at : null),
-            existingPaymentSetup: Boolean(tenant.has_online_subscription)
+            existingPaymentSetup: Boolean(tenant.has_online_subscription),
+            paypalStatus,
+            paypalNextBillingAt
         });
     } catch (err) {
         console.error('[Auth/ExistingAccountSetup]', err.code || err.name);
