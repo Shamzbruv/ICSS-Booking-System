@@ -10,3 +10,11 @@
 .footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 24px max(16px, calc((100vw - 1230px) / 2)); background: #071e31; color: #a8b9c2; font-size: 12px; }
 .footer a { color: #dce9eb; }
 @media (max-width: 520px) { .brand { font-size: 15px; } .back { padding: 8px 10px; font-size: 12px; } }
+
+.cleaning, .cleaning .bar { background: #f8f7f1; color: #183a30; }
+.cleaning .brand, .cleaning .back { color: #183a30; }
+.cleaning .brand span:last-child { text-wrap: pretty; white-space: normal; }
+.cleaning .symbol { color: #183a30; background: #e4ebdd; font-family: Georgia, serif; }
+.cleaning .back:hover { background: #e4ebdd; }
+.cleaning .footer { color: #e4ebdd; background: #173d31; }
+.cleaning .footer a { color: #fffefa; }

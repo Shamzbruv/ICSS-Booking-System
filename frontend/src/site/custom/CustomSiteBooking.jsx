@@ -1,7 +1,7 @@
 /**
  * Booking page for a business with a custom-designed website (server/services/customSites.js).
  * The home page is the bespoke design; this page keeps its colours around the standard booking widget,
- * so dates, times, trip questions, confirmations and notifications all work as usual.
+ * so dates, times, intake questions and notifications all work as usual.
  */
 import { useEffect } from 'react';
 import SharedBookingTheme from '../../themes/SharedBookingTheme';
@@ -51,28 +51,58 @@ const THEME = {
   }
 };
 
+const CLEANING_THEME = {
+  ...THEME,
+  name: 'custom-cleaning',
+  icon: 'fa-house',
+  serviceIcon: 'fa-broom',
+  itemIcon: 'fa-spray-can',
+  serviceSectionTitle: 'Request General Cleaning',
+  detailsSectionTitle: 'Contact and cleaning details',
+  dateLabel: 'Choose your preferred date',
+  timeLabel: 'Choose your preferred time',
+  summaryDateLabel: 'Preferred visit',
+  totalLabel: 'Price',
+  totalFormatter: (amount, service) => amount > 0 ? formatMoney(amount, currencyOf(service)) : 'Quote on request',
+  bookButtonLabel: 'Send cleaning request',
+  hideDuration: true,
+  footerNote: 'The Empress team will follow up about the scope, price and availability before confirming your visit.',
+  palette: {
+    ...THEME.palette,
+    pageBg: '#f8f7f1', pageAccentA: '#e4ebdd', pageAccentB: '#f0f1e8',
+    shellBg: '#fffefa', panelBg: '#fffefa', cardBorder: '#d6ddd1', inputBorder: '#a4b5a8',
+    textMain: '#183a30', textSubtle: '#365347', textMuted: '#4d5e53',
+    accent: '#173d31', accentStrong: '#123026', accentSoft: '#e4ebdd', accentBorder: '#9caf9d',
+    cardSelectedBorder: '#719274', cardHover: '#f0f3eb', cardSelected: '#e4ebdd',
+    softBg: '#eff3e9', shellBorder: '#d6ddd1', panelBorder: '#d6ddd1',
+    strongBg: '#173d31', strongShadow: '0 14px 28px rgba(23, 61, 49, 0.18)'
+  }
+};
+
 export default function CustomSiteBooking({ tenant, services, homeHref }) {
-  const preselectServiceId = new URLSearchParams(window.location.search).get('service');
+  const cleaning = tenant.custom_booking_mode === 'quote';
+  const preselectServiceId = new URLSearchParams(window.location.search).get('service')
+    || (cleaning ? services.find(service => service.name.toLowerCase() === 'general cleaning')?.id : null);
   useEffect(() => { document.title = `Book with ${tenant.name}`; }, [tenant.name]);
   // The business logo (Website Builder → Your website → Logo); without one, the site's ↗ mark.
   const savedLogo = tenant.site?.brand ? tenant.site.brand.logoUrl : tenant.branding?.logoUrl;
   const logo = isSafeMediaUrl(savedLogo) ? savedLogo : '';
   const bookingTenant = { ...tenant, preselectServiceId, branding: { ...tenant.branding, logoUrl: logo || null } };
   return (
-    <div className={s.page}>
+    <div className={cleaning ? `${s.page} ${s.cleaning}` : s.page}>
       <header className={s.bar}>
         <a href={homeHref} className={s.brand}>
           {logo
             ? <img className={s.logo} src={logo} alt="" />
-            : <span className={s.symbol} aria-hidden="true">↗</span>}
+            : <span className={s.symbol} aria-hidden="true">{cleaning ? 'E' : '↗'}</span>}
           <span>{tenant.name}</span>
         </a>
         <a href={homeHref} className={s.back}>← Back to website</a>
       </header>
-      <SharedBookingTheme tenant={bookingTenant} services={services} theme={THEME} />
+      <SharedBookingTheme tenant={bookingTenant} services={services} theme={cleaning ? CLEANING_THEME : THEME} />
       <footer className={s.footer}>
         <span>© {new Date().getFullYear()} {tenant.name}</span>
-        <a href={homeHref}>Explore tours</a>
+        <a href={homeHref}>{cleaning ? 'Back to the Empress website' : 'Explore tours'}</a>
       </footer>
     </div>
   );

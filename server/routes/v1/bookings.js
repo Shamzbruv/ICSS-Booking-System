@@ -5,6 +5,7 @@
 
 const express = require('express');
 const { themeKeyForName } = require('../../services/siteConfig');
+const { getCustomSite, QUOTE_PRICING_NOTE } = require('../../services/customSites');
 const router  = express.Router();
 const { formForService, validateAnswers, saveSubmission } = require('../../services/bookingIntake');
 const { query, transaction }    = require('../../db/connection');
@@ -263,7 +264,8 @@ async function createBooking(req, res) {
                 paymentMode = offeredMethods[0];
             }
             
-            let status = 'confirmed';
+            const quoteRequest = !assisted && paymentRequirement === 'none' && getCustomSite(tenant.custom_site_key)?.bookingMode === 'quote';
+            let status = quoteRequest ? 'pending_quote_confirmation' : 'confirmed';
             let expiresAt = null;
 
             const amountDue = calculateAmountDue(service);
@@ -356,7 +358,7 @@ async function createBooking(req, res) {
                 `INSERT INTO bookings (tenant_id, service_id, name, email, phone, booking_date, booking_time, start_time, end_time, notes, region, status, payment_mode, expires_at, is_after_hours_request, after_hours_fee, service_price, service_currency, whatsapp_opt_in, whatsapp_status, terms_accepted_at, terms_version, booking_source, created_by_user_id, terms_acceptance_method, whatsapp_terms_accepted_at, whatsapp_terms_version, party_size, pricing_note)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW(), $21, $22, $23, $24, CASE WHEN $25::text IS NOT NULL THEN NOW() END, $25, $26, $27)
                  RETURNING *`,
-                [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? convertMoney(Number(tenant.after_hours_fee || 0), tenant.after_hours_fee_currency === 'USD' ? 'USD' : 'JMD', quote.currency, getJmdPerUsdRate()) : 0, quote.total, quote.currency, whatsappStatus === 'pending', whatsappStatus, BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online', acceptedWhatsAppVersion, quote.partySize, quote.note]
+                [tenantId, service_id, name, normalizedEmail, phone, date, time, startTime, endTime, sanitizedNotes, String(region || 'Jamaica').slice(0, 100), status, paymentMode, expiresAt, afterHoursRequested, afterHoursRequested ? convertMoney(Number(tenant.after_hours_fee || 0), tenant.after_hours_fee_currency === 'USD' ? 'USD' : 'JMD', quote.currency, getJmdPerUsdRate()) : 0, quote.total, quote.currency, whatsappStatus === 'pending', whatsappStatus, BOOKING_TERMS_VERSION, assisted ? 'phone' : 'online', assisted ? req.user.id : null, assisted ? 'verbal' : 'online', acceptedWhatsAppVersion, quote.partySize, status === 'pending_quote_confirmation' ? QUOTE_PRICING_NOTE : quote.note]
             );
             const booking = bookingRes.rows[0];
             await saveSubmission(client, tenantId, booking.id, validatedIntake);
@@ -407,7 +409,7 @@ async function createBooking(req, res) {
                 }
             }
 
-            await ensureBookingInvoice(booking, tenant, service, client.query.bind(client));
+            if (status !== 'pending_quote_confirmation') await ensureBookingInvoice(booking, tenant, service, client.query.bind(client));
             return { amountDue, currency: service.currency || 'JMD', partySize: quote.partySize, pricingNote: quote.note, booking, checkoutUrl, paypalConversion, bankInstructions, paymentGateway, service_name: service.name };
         });
 
@@ -425,7 +427,7 @@ async function createBooking(req, res) {
             const enrichedBooking = { ...result.booking, service_name: result.service_name };
             calendarSync.syncBookingWithExternal(req.tenant.id, enrichedBooking).catch(console.error);
             sendBookingConfirmationNotifications(enrichedBooking, req.tenant).catch(console.error);
-        } else if (['pending_payment', 'pending_manual_confirmation', 'pending_after_hours_confirmation'].includes(result.booking.status)) {
+        } else if (['pending_payment', 'pending_manual_confirmation', 'pending_after_hours_confirmation', 'pending_quote_confirmation'].includes(result.booking.status)) {
             const enrichedBooking = { ...result.booking, service_name: result.service_name };
             sendBookingPendingReviewEmail(enrichedBooking, req.tenant).catch(console.error);
         }
@@ -630,6 +632,10 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
         let previousStatus = null;
         let reviewEmail = null;
         const result = await transaction(async (client) => {
+            // Quote requests do not reserve a slot. Serialize their approval with new bookings.
+            const approvalTenant = status === 'confirmed'
+                ? (await client.query('SELECT * FROM tenants WHERE id = $1 FOR UPDATE', [req.tenant.id])).rows[0]
+                : null;
             const bRes = await client.query(`SELECT * FROM bookings WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, [req.params.id, req.tenant.id]);
             if (bRes.rows.length === 0) {
                 const err = new Error('Booking not found.'); err.status = 404; throw err;
@@ -644,7 +650,7 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
                 err.status = 409; throw err;
             }
 
-            if (booking.status === 'pending_after_hours_confirmation' && status === 'confirmed') {
+            if (['pending_after_hours_confirmation', 'pending_quote_confirmation'].includes(booking.status) && status === 'confirmed') {
                 const conflicts = await client.query(
                     `SELECT id FROM bookings WHERE tenant_id=$1 AND id<>$2
                      AND status IN (${ACTIVE_BOOKING_STATUSES_SQL})
@@ -654,10 +660,22 @@ router.patch('/:id/status', authenticate, requireRole('staff', 'tenant_admin'), 
                 if (conflicts.rows.length) {
                     const err = new Error('That requested time now conflicts with another booking. Reject the request or arrange another time with the client.'); err.status = 409; throw err;
                 }
+                if (booking.status === 'pending_quote_confirmation') {
+                    const duration = Math.round((new Date(booking.end_time) - new Date(booking.start_time)) / 60000);
+                    await validateTenantAvailability(client, approvalTenant, formatDateOnlyValue(booking.booking_date),
+                        String(booking.booking_time).slice(0, 5), duration, false);
+                    const { rows: [usage] } = await client.query(
+                        `SELECT COUNT(*)::int AS count FROM bookings WHERE tenant_id=$1 AND booking_date=$2
+                         AND status IN (${ACTIVE_BOOKING_STATUSES_SQL})`, [req.tenant.id, booking.booking_date]);
+                    if (usage.count >= MAX_BOOKINGS_PER_DAY) {
+                        throw Object.assign(new Error('The maximum number of bookings has been reached for this date.'), { status: 409 });
+                    }
+                }
                 await client.query(
                     `INSERT INTO audit_log (tenant_id,user_id,actor_user_id,action,entity,entity_id,old_status,new_status,note)
-                     VALUES ($1,$2,$2,'after_hours_confirmed','booking',$3,$4,$5,$6)`,
-                    [req.tenant.id, req.user.id, booking.id, booking.status, status, note || `After-hours fee: ${booking.after_hours_fee}`]
+                     VALUES ($1,$2,$2,$3,'booking',$4,$5,$6,$7)`,
+                    [req.tenant.id, req.user.id, booking.status === 'pending_quote_confirmation' ? 'quote_request_confirmed' : 'after_hours_confirmed',
+                        booking.id, booking.status, status, note || (booking.is_after_hours_request ? `After-hours fee: ${booking.after_hours_fee}` : null)]
                 );
             }
 

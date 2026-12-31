@@ -252,6 +252,7 @@ function statusBadge(status) {
         pending:     { label: 'Pending',     cls: 'badge-pending'   },
         pending_payment: { label: 'Awaiting Payment', cls: 'badge-awaiting' },
         pending_manual_confirmation: { label: 'Payment Review', cls: 'badge-awaiting' },
+        pending_quote_confirmation: { label: 'Quote Requested', cls: 'badge-reviewed' },
         pending_after_hours_confirmation: { label: 'After-hours Request', cls: 'badge-reviewed' },
         rejected:    { label: 'Rejected',    cls: 'badge-cancelled' },
         expired:     { label: 'Expired',     cls: 'badge-cancelled' }

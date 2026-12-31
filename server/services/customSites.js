@@ -19,6 +19,10 @@ const { safeJson } = require('./tenantSeo');
 const ASSET_DIR = path.join(__dirname, '..', 'assets', 'custom-sites');
 
 const STEP_IMG = '/images/custom-sites/step-to-it/';
+const EMPRESS_IMG = '/images/custom-sites/empress/';
+const EMPRESS_SITE = 'empress-legitimate-cleaning-services';
+const EMPRESS_SLUG = 'empresslegitimatecleaningservice';
+const QUOTE_PRICING_NOTE = 'Pricing agreed directly with the business.';
 
 // Field helpers for the "Your website" editor. Text defaults must match the page's own markup
 // (test/custom-sites.test.js checks this). In headings, a new line is a line break and *words* are highlighted.
@@ -42,6 +46,61 @@ const contactChoice = {
 };
 
 const SITES = {
+    [EMPRESS_SITE]: {
+        file: 'empress-legitimate-cleaning-services.html',
+        title: name => `${name} | General Cleaning in Jamaica`,
+        description: 'Request General Cleaning with Empress Legitimate Cleaning Services in Jamaica. Tell us what needs cleaning and choose your preferred date and time.',
+        image: `${EMPRESS_IMG}hero.jpg`,
+        bookingMode: 'quote',
+        starterServices: ['garden consultation', 'lawn care visit'],
+        branding: {
+            primaryColor: '#173d31', accentColor: '#43644d', location: 'Jamaica',
+            bookingTagline: 'Request a General Cleaning quote',
+            bookingFooterNote: 'Empress will confirm the scope, price and appointment after reviewing your request.'
+        },
+        editable: [
+            { title: 'Logo', fields: [
+                { key: 'brand.logo', label: 'Business logo', type: 'logo', default: '' },
+                { key: 'brand.showName', label: 'Show the business name next to the logo', type: 'toggle', default: 'on' }
+            ] },
+            { title: 'Homepage', fields: [
+                title('hero.title', 'Main heading', 'A cleaner space,\n*booked on your time.*'),
+                para('hero.intro', 'Introduction', 'Tell Empress what you’d like cleaned, choose the date and time that suit you, and send a request right from your phone.'),
+                photo('hero.photo', 'Main photo', `${EMPRESS_IMG}hero.jpg`),
+                para('service.intro', 'General Cleaning introduction', 'When the rooms you use every day need attention, tell us what would make the biggest difference. You can ask about an entire home or highlight the rooms you want the team to focus on.'),
+                photo('service.photo', 'General Cleaning photo', `${EMPRESS_IMG}service.webp`)
+            ] },
+            { title: 'Rooms and cleaning scope', fields: [
+                para('rooms.kitchens', 'Kitchens', 'Request attention for counters, sinks and the floor where you cook and prep.'),
+                para('rooms.bathrooms', 'Bathrooms', 'Point out sinks, mirrors or surfaces that need extra attention.'),
+                para('rooms.bedrooms', 'Bedrooms', 'Share the room count and whether to focus on floors or accessible surfaces.'),
+                para('rooms.living', 'Living areas', 'Ask about floors and everyday surfaces where people gather.')
+            ] },
+            { title: 'Contact and photography', fields: [
+                { key: 'contact.phone', label: 'Phone number', type: 'phone', default: '' },
+                { key: 'contact.email', label: 'Email address', type: 'email', default: '' },
+                { key: 'photos.illustrative', label: 'Show “illustrative photography” notes', type: 'toggle', default: 'on' }
+            ] }
+        ],
+        services: [{
+            name: 'General Cleaning', description: 'Tell Empress which rooms need attention and what matters most. Pricing and the final visit details are agreed directly with the team.',
+            form: 'cleaning', duration: 60
+        }],
+        forms: {
+            cleaning: {
+                title: 'Tell us about the space',
+                description: 'Your answers help Empress work out the scope and price before confirming the visit.',
+                fields: [
+                    { label: 'Property type', type: 'single', required: true, options: ['House', 'Apartment', 'Townhouse', 'Office', 'Other'] },
+                    { label: 'Approximate size or room count', type: 'short', required: true, help: 'For example, two bedrooms and one bathroom.' },
+                    { label: 'Parish or general area', type: 'short', required: true, help: 'A parish or neighbourhood is enough for the first request.' },
+                    { label: 'Areas that need attention', type: 'multiple', required: true, options: ['Kitchen', 'Bathrooms', 'Bedrooms', 'Living areas', 'Other'] },
+                    { label: 'Second date or time you could do', type: 'short', required: false },
+                    { label: 'Special instructions', type: 'long', required: false, help: 'Tell us what to prioritise or any rooms to skip.' }
+                ]
+            }
+        }
+    },
     'step-to-it-vacation-tours': {
         file: 'step-to-it-vacation-tours.html',
         title: name => `${name} | Explore Jamaica`,
@@ -194,7 +253,10 @@ async function applyCustomSite(db, tenantId, key) {
     const names = site.services.map(service => service.name);
     // The template's starter services make no sense here, but never touch a business that already took bookings.
     const { rows: [usage] } = await db.query('SELECT COUNT(*)::int AS bookings FROM bookings WHERE tenant_id = $1', [tenantId]);
-    if (!usage.bookings) {
+    if (!usage.bookings && site.starterServices) {
+        await db.query('UPDATE services SET active = false WHERE tenant_id = $1 AND lower(name) = ANY($2::text[])',
+            [tenantId, site.starterServices]);
+    } else if (!usage.bookings) {
         await db.query('UPDATE services SET active = false WHERE tenant_id = $1 AND NOT (lower(name) = ANY($2::text[]))',
             [tenantId, names.map(name => name.toLowerCase())]);
     }
@@ -218,6 +280,21 @@ async function applyCustomSite(db, tenantId, key) {
             [tenantId, String(serviceId), JSON.stringify(definition)]);
     }
     return true;
+}
+
+// The existing Empress account signed up before its production site was ready.
+async function claimEmpressSite(transaction) {
+    return transaction(async client => {
+        const { rows: [tenant] } = await client.query(
+            `SELECT id FROM tenants
+             WHERE slug = $1 AND lower(name) = $1 AND active = true AND NOT is_test_account
+               AND custom_site_key IS NULL FOR UPDATE`,
+            [EMPRESS_SLUG]);
+        if (!tenant || !await applyCustomSite(client, tenant.id, EMPRESS_SITE)) return false;
+        await client.query('UPDATE tenants SET name = $2, updated_at = NOW() WHERE id = $1',
+            [tenant.id, 'Empress Legitimate Cleaning Services']);
+        return true;
+    });
 }
 
 /** Called while a signup is provisioned: switch on the site reserved for this email, if any. */
@@ -372,10 +449,11 @@ function renderCustomHome(tenant, { key, head, bookUrl, services, logo = '' }) {
     if (content['photos.illustrative'] === 'off') html = html.replace('<body>', '<body data-hide-illustrative>');
     return html
         .replace('<!-- SITE_HEAD -->', () => head)
+        .replaceAll('__BOOK_LINK__', () => escapeHtml(bookUrl))
         .replace('__SITE_DATA__', () => safeJson(data));
 }
 
 module.exports = {
-    SITES, getCustomSite, parseReservations, applyCustomSite, applyReservationForSignup, claimReservedSites, renderCustomHome,
+    SITES, EMPRESS_SITE, EMPRESS_SLUG, QUOTE_PRICING_NOTE, claimEmpressSite, getCustomSite, parseReservations, applyCustomSite, applyReservationForSignup, claimReservedSites, renderCustomHome,
     editorSchema, editableFields, normalizeCustomContent, richHtml, readPage, siteLogo
 };

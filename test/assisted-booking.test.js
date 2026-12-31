@@ -58,7 +58,7 @@ async function fakeQuery(sql, values = []) {
         return { rows: [{ ...booking }] };
     }
     if (sql.includes('INSERT INTO bookings')) {
-        const booking = { id: bookingId, tenant_id: values[0], name: values[2], email: values[3], phone: values[4], booking_date: values[5], booking_time: values[6], status: values[11], payment_mode: values[12], whatsapp_opt_in: values[18], whatsapp_status: values[19], booking_source: values[21], created_by_user_id: values[22], terms_acceptance_method: values[23], whatsapp_terms_version: values[24], after_hours_fee: values[15], service_price: values[16], service_currency: values[17], party_size: values[25], pricing_note: values[26] };
+        const booking = { id: bookingId, tenant_id: values[0], name: values[2], email: values[3], phone: values[4], booking_date: values[5], booking_time: values[6], status: values[11], payment_mode: values[12], whatsapp_opt_in: values[18], whatsapp_status: values[19], booking_source: values[21], created_by_user_id: values[22], terms_acceptance_method: values[23], whatsapp_terms_version: values[24], after_hours_fee: values[15], start_time: values[7], end_time: values[8], service_price: values[16], service_currency: values[17], party_size: values[25], pricing_note: values[26] };
         state.records.push(booking); return { rows: [booking] };
     }
     if (sql.includes('INSERT INTO booking_payments')) { state.payments.push({ provider: values[2], amount: values[4], currency: values[5], status: 'pending' }); return { rows: [{ id: 'payment' }] }; }
@@ -518,4 +518,28 @@ test('pay on site: confirmed straight away, collected when completed, unpaid on 
     existingBooking('on_site', 'confirmed');
     assert.equal((await patchStatus('no_show')).status, 200);
     assert.deepEqual(state.payments.map((p) => p.status), ['failed', 'paid']);
+});
+
+
+test('Empress web quote requests reach the tenant before any confirmation or invoice', async () => {
+    const { EMPRESS_SITE, QUOTE_PRICING_NOTE } = require('../server/services/customSites');
+    state.tenantExtra = { custom_site_key: EMPRESS_SITE };
+    Object.assign(state.service, { name: 'General Cleaning', price: 0 });
+    const result = await post({ ...payload(), email: 'client@example.com' }, null, '/bookings');
+    assert.equal(result.status, 201);
+    assert.equal(result.data.booking.status, 'pending_quote_confirmation');
+    assert.equal(result.data.booking.pricing_note, QUOTE_PRICING_NOTE);
+    assert.equal(state.payments.length, 0);
+    assert.equal(state.invoices.length, 0);
+    assert.deepEqual(state.notices, []);
+    assert.deepEqual(state.syncs, []);
+    state.conflicts = [{ id: 'overlap' }];
+    const conflict = await patchStatus('confirmed');
+    assert.equal(conflict.status, 409);
+    assert.equal(state.records[0].status, 'pending_quote_confirmation');
+    state.conflicts = [];
+    const approved = await patchStatus('confirmed');
+    assert.equal(approved.status, 200);
+    assert.equal(state.records[0].status, 'confirmed');
+    assert.deepEqual(state.notices, ['confirmed']);
 });

@@ -145,6 +145,9 @@ app.get(/^\/industries\/([a-z-]+)(?:\.html|\/)$/, (req, res) => {
     res.redirect(308, slug === 'index' ? '/industries' : `/industries/${slug}`);
 });
 
+// Old Empress demo links stay useful after the client site is attached.
+app.get(/^\/previews\/(empress-legitimate-cleaning-services(?:\.html)?|empress\/(?:booking|team)(?:\.html)?)\/?$/, tenantSites.empressPreviewRedirect);
+
 // Serve legacy public folder (landing page, legal pages, industry pages, images, etc.) FIRST
 app.use('/', express.static(publicDir, {
     extensions: ['html']
@@ -230,6 +233,8 @@ async function start() {
         // A reserved custom website whose owner signed up before the reservation existed.
         await require('./services/customSites').claimReservedSites(require('./db/connection').transaction)
             .catch(err => console.error('[CustomSites] Reserved websites were not checked:', err.message));
+        await require('./services/customSites').claimEmpressSite(require('./db/connection').transaction)
+            .catch(err => console.error('[CustomSites] Empress activation failed:', err.message));
         await initQueue();
         app.listen(PORT, () => {
             console.log(`\n🚀 ICSS Booking System running on port ${PORT}`);

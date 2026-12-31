@@ -115,6 +115,7 @@
                     <option value="">All Statuses</option>
                     <option value="pending_payment">Awaiting payment</option>
                     <option value="pending_manual_confirmation">Pending Bank Transfer</option>
+                    <option value="pending_quote_confirmation">Cleaning Quote Requests</option>
                     <option value="pending_after_hours_confirmation">After-hours Requests</option>
                     <option value="confirmed">Confirmed</option>
                     <option value="cancelled">Cancelled</option>
@@ -255,6 +256,12 @@
             return note(`Check ${escHtml(gateway)} for <code>BK-${escHtml(String(id).slice(0, 8).toUpperCase())}</code>`) + row(
                 actionButton({ variant: 'success', icon: ICON_CHECK, label: 'Verify', title: `${gateway} payment verified — confirm the booking`, id, status: 'confirmed', note: `${gateway} payment verified.` }),
                 reject(`${gateway} payment not received`, `${gateway} payment not received.`)
+            );
+        }
+        if (b.status === 'pending_quote_confirmation') {
+            return note('Quote requested. Agree on the scope and price with the customer before confirming the visit.') + row(
+                approve('Confirm the cleaning visit', 'Cleaning request approved.'),
+                reject('Decline the cleaning request', 'Cleaning request declined.', 'Decline')
             );
         }
         if (b.status === 'pending_after_hours_confirmation') {

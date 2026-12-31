@@ -20,7 +20,8 @@ let ready;
 function setup() {
     ready ||= db.exec(`
         CREATE TABLE tenants (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text, slug text UNIQUE, branding jsonb,
-            site_config jsonb, custom_site_key text, created_at timestamptz DEFAULT now());
+            site_config jsonb, custom_site_key text, active boolean DEFAULT true, is_test_account boolean DEFAULT false,
+            updated_at timestamptz DEFAULT now(), created_at timestamptz DEFAULT now());
         CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid, email text, role text);
         CREATE TABLE services (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid, name text, description text, image_url text,
             duration_minutes int, price numeric DEFAULT 0, payment_requirement_type text, active boolean DEFAULT true, created_at timestamptz DEFAULT now());
@@ -217,4 +218,40 @@ test('website builder: the logo is the business logo, shown in the page and used
     assert.match(routes, /delete values\['brand\.logo'\]/, 'publish moves the logo out of the page wording');
     assert.match(routes, /jsonb_build_object\('logoUrl', \$3::text\)/, 'publish saves it as the business logo');
     assert.match(read('server/app.js'), /apple-touch-icon\\\.png/);
+});
+
+
+test('publishes Empress on its existing account without touching unrelated services or accounts', async () => {
+    await setup();
+    const { rows: [empress] } = await db.query(
+        'INSERT INTO tenants (name, slug, branding) VALUES ($1, $2, $3) RETURNING id',
+        ['Empresslegitimatecleaningservice', sites.EMPRESS_SLUG, { timezone: 'America/Jamaica' }]);
+    const { rows: [other] } = await db.query(
+        "INSERT INTO tenants (name, slug) VALUES ('Empresslegitimatecleaningservice', 'other-cleaning-account') RETURNING id");
+    await db.query(`INSERT INTO services (tenant_id, name) VALUES
+        ($1, 'Garden Consultation'), ($1, 'Lawn Care Visit'), ($1, 'Other real service'), ($2, 'Lawn Care Visit')`,
+    [empress.id, other.id]);
+
+    assert.equal(await sites.claimEmpressSite(fn => db.transaction(fn)), true);
+    assert.equal(await sites.claimEmpressSite(fn => db.transaction(fn)), false);
+    const { rows: [claimed] } = await db.query('SELECT * FROM tenants WHERE id = $1', [empress.id]);
+    assert.equal(claimed.custom_site_key, sites.EMPRESS_SITE);
+    assert.equal(claimed.name, 'Empress Legitimate Cleaning Services');
+    assert.equal(claimed.branding.timezone, 'America/Jamaica');
+    const { rows: services } = await db.query('SELECT id, name, active, price FROM services WHERE tenant_id = $1 ORDER BY name', [empress.id]);
+    assert.deepEqual(services.map(({ name, active }) => [name, active]), [
+        ['Garden Consultation', false], ['General Cleaning', true], ['Lawn Care Visit', false], ['Other real service', true]
+    ]);
+    const { rows: [existing] } = await db.query('SELECT active FROM services WHERE tenant_id = $1', [other.id]);
+    assert.equal(existing.active, true);
+    const { rows: [intake] } = await db.query('SELECT definition FROM booking_intake_forms WHERE tenant_id=$1 AND scope=$2',
+        [empress.id, services[1].id]);
+    assert.equal(intake.definition.fields.length, 6);
+    assert.equal(intake.definition.enabled, true);
+    const html = sites.renderCustomHome(claimed, {
+        key: sites.EMPRESS_SITE, head: '<title>Empress</title>', bookUrl: '/' + sites.EMPRESS_SLUG + '/book', services
+    });
+    assert.ok(html.includes('href="/' + sites.EMPRESS_SLUG + '/book"'));
+    assert.match(html, /What you can request/);
+    assert.doesNotMatch(html, /__BOOK_LINK__|View Team Demo|sample booking requests|localStorage/i);
 });

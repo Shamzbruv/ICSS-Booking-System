@@ -94,6 +94,7 @@ router.get('/tenant', async (req, res) => {
         ,site: req.tenant.site_config || null
         // A custom-designed home page replaces the template website (server/services/customSites.js).
         ,custom_site: Boolean(getCustomSite(req.tenant.custom_site_key))
+        ,custom_booking_mode: getCustomSite(req.tenant.custom_site_key)?.bookingMode || null
         // Online shop: the website only shows a Shop page when the business switched it on.
         ,shop: (() => { const shop = readShopSettings(req.tenant); return { enabled: shop.enabled, title: shop.title }; })()
     });

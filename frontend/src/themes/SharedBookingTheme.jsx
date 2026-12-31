@@ -817,12 +817,16 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
         setConfirmModal({
           ...appointment,
           status: res.booking?.status || 'confirmed',
-          title: res.booking?.status === 'pending_after_hours_confirmation'
+          title: res.booking?.status === 'pending_quote_confirmation'
+            ? 'Cleaning request received'
+            : res.booking?.status === 'pending_after_hours_confirmation'
             ? 'After-hours Request Sent'
             : res.booking?.status === 'pending_manual_confirmation'
             ? (paymentDetails.requirement === 'deposit' ? 'Deposit Submitted' : 'Payment Submitted')
             : (theme.confirmationTitle || 'Booking Confirmed'),
-          text: res.booking?.status === 'pending_after_hours_confirmation'
+          text: res.booking?.status === 'pending_quote_confirmation'
+            ? 'Empress will review your request and follow up about the scope, pricing and availability before confirming a visit.'
+            : res.booking?.status === 'pending_after_hours_confirmation'
             ? (needsReceipt
               ? 'Your requested time and payment receipt are pending review. The business will confirm the appointment after both are approved.'
               : 'Your requested time is pending approval. The business will confirm whether it is available.')
@@ -909,7 +913,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
                       </div>
                       <div className={styles.serviceText}>
                         <h3>{service.name}</h3>
-                        <span>{formatDuration(service.duration_minutes)}</span>
+                        {!theme.hideDuration && <span>{formatDuration(service.duration_minutes)}</span>}
                         {service.description && (
                           <p className={styles.serviceDescription}>{service.description}</p>
                         )}
@@ -1287,7 +1291,7 @@ export default function SharedBookingTheme({ tenant, services, theme }) {
               <p className={styles.modalTime}>WhatsApp updates are unavailable for this booking. Check your email for updates.</p>
             )}
             <div className={styles.modalSummary}>
-              <p className={styles.modalLabel}>Your appointment</p>
+              <p className={styles.modalLabel}>{confirmModal.status === 'pending_quote_confirmation' ? 'Preferred visit' : 'Your appointment'}</p>
               <p className={styles.modalService}>{confirmModal.service}</p>
               <p className={styles.modalTime}>
                 {formatLongDisplayDate(confirmModal.date)}

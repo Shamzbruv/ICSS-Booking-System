@@ -246,6 +246,7 @@ function notifyNewBooking(tenant, booking, serviceName, { actorUserId } = {}) {
         confirmed: { type: 'booking_new', title: `New booking: ${who}`, body: `${when}${what}` },
         pending_manual_confirmation: { type: 'booking_payment', title: `Payment to review: ${who}`, body: `${when}${what} — receipt uploaded, approve it to confirm.` },
         pending_payment: { type: 'booking_payment', title: `Awaiting payment: ${who}`, body: `${when}${what} — verify the payment when it arrives.` },
+        pending_quote_confirmation: { type: 'booking_new', title: `Cleaning quote request: ${who}`, body: `${when}${what} — review the details and follow up with the customer.` },
         pending_after_hours_confirmation: { type: 'booking_after_hours', title: `After-hours request: ${who}`, body: `${when}${what} — approve or decline.` }
     };
     const entry = map[booking.status] || map.confirmed;
@@ -349,7 +350,7 @@ async function runDailySummaries(now = new Date()) {
         const counts = await query(
             `SELECT
                 COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed,
-                COUNT(*) FILTER (WHERE status IN ('pending_payment','pending_manual_confirmation','pending_after_hours_confirmation'))::int AS pending,
+                COUNT(*) FILTER (WHERE status IN ('pending_payment','pending_manual_confirmation','pending_after_hours_confirmation','pending_quote_confirmation'))::int AS pending,
                 MIN(start_time) FILTER (WHERE status = 'confirmed') AS first_start
              FROM bookings WHERE tenant_id = $1 AND booking_date = $2::date`,
             [tenant.id, today]

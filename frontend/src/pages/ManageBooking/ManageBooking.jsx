@@ -164,7 +164,7 @@ export default function ManageBooking() {
   const reasonRequired = policy.reasonRequired;
   const reasonOk = !reasonRequired || (reasonCode && (reasonCode !== 'other' || reasonText.trim()));
   const contact = tenant.contact || {};
-  const statusLabel = { confirmed: 'Confirmed', cancelled: 'Cancelled', completed: 'Completed', rejected: 'Declined', expired: 'Expired', pending_payment: 'Awaiting payment', pending_manual_confirmation: 'Payment under review', pending_after_hours_confirmation: 'Awaiting approval', no_show: 'Missed' }[booking.status] || booking.status;
+  const statusLabel = { confirmed: 'Confirmed', cancelled: 'Cancelled', completed: 'Completed', rejected: 'Declined', expired: 'Expired', pending_payment: 'Awaiting payment', pending_manual_confirmation: 'Payment under review', pending_quote_confirmation: 'Quote requested', pending_after_hours_confirmation: 'Awaiting approval', no_show: 'Missed' }[booking.status] || booking.status;
   const calendarLink = googleCalendarLink(booking, tenant.name);
 
   return (

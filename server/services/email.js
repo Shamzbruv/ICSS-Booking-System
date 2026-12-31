@@ -14,6 +14,7 @@ const { Resend } = require('resend');
 const { query } = require('../db/connection');
 const { tenantReplyAddress, normalizeEmail } = require('./tenantReplyEmail');
 const { bookingInvoiceAttachment } = require('./bookingInvoices');
+const { QUOTE_PRICING_NOTE } = require('./customSites');
 const { reviewUrl } = require('./bookingReviews');
 const { isReceiptGateway, isOnSiteGateway, readGatewaySettings, getGateway } = require('./paymentGateways');
 
@@ -424,7 +425,7 @@ async function sendBookingConfirmation(booking, tenant) {
     });
 
     if (!customerEmail && tenantRecipients.length === 0) return;
-    const invoiceAttachment = await bookingInvoiceAttachment(booking, tenant);
+    const invoiceAttachment = booking.pricing_note === QUOTE_PRICING_NOTE ? null : await bookingInvoiceAttachment(booking, tenant);
     await resend.emails.send({
         from:    getSenderAddress('appointments', brand),
         to:      customerEmail ? [customerEmail] : tenantRecipients,
@@ -459,7 +460,7 @@ async function sendBookingConfirmation(booking, tenant) {
                         An <strong>.ics</strong> calendar file is attached to this email for Apple Calendar, Outlook, and other calendar apps.
                     </p>` : ''}
                 </div>` : ''}
-                <p style="font-size:14px;color:#555;line-height:1.7;">Your invoice is attached, with your service details, verified payments and remaining balance.</p>
+                <p style="font-size:14px;color:#555;line-height:1.7;">${invoiceAttachment ? 'Your invoice is attached, with your service details, verified payments and remaining balance.' : 'Pricing and payment are arranged directly with the business.'}</p>
                 <div style="background:#f6f4fb;border:1px solid #e4dcf3;padding:18px 22px;margin:24px 0;border-radius:6px;">
                     <p style="margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:1.5px;color:#86868B;">Need to change something?</p>
                     <p style="margin:0 0 14px;font-size:14px;color:#555;line-height:1.7;">You can reschedule or cancel online in a few taps, any time before the cut-off.</p>
@@ -472,7 +473,7 @@ async function sendBookingConfirmation(booking, tenant) {
             </div>
             ${footerHtml(brand)}
         </div>`,
-        attachments: [invoiceAttachment, ...(icsAttachment ? [icsAttachment] : [])]
+        attachments: [...(invoiceAttachment ? [invoiceAttachment] : []), ...(icsAttachment ? [icsAttachment] : [])]
     });
 
     console.log(`[Email] Booking confirmation sent to ${booking.email}`);
@@ -497,6 +498,27 @@ async function sendBookingPendingReviewEmail(booking, tenant) {
     const customerEmail = (booking.email || '').toLowerCase().trim();
     const tenantRecipients = (await getTenantNotificationRecipients(tenant))
         .filter((recipient) => recipient !== customerEmail);
+    if (booking.status === 'pending_quote_confirmation') {
+        const quoteDetails = `<p><strong>Service:</strong> ${escapeHtml(serviceName || 'General Cleaning')}<br><strong>Preferred date:</strong> ${displayDate}<br><strong>Preferred time:</strong> ${displayTime}</p>`;
+        const quoteMessage = (body) => `${headerHtml(brand)}<div style="padding:32px;font:15px/1.6 Arial,sans-serif;">${body}</div>${footerHtml(brand)}`;
+        if (customerEmail) {
+            await resend.emails.send({
+                from: getSenderAddress('appointments', brand), to: customerEmail,
+                replyTo: await tenantReplyAddress(query, booking.tenant_id || tenant?.id),
+                subject: `Cleaning request received · ${brand.name}`,
+                html: quoteMessage(`<p>Hi ${firstName},</p><p>We received your cleaning request. Our team will review your details and follow up about the scope, price and availability before confirming a visit.</p>${quoteDetails}`)
+            });
+        }
+        if (tenantRecipients.length) {
+            await resend.emails.send({
+                from: getSenderAddress('appointments', brand), to: tenantRecipients,
+                replyTo: normalizeEmail(customerEmail) || undefined,
+                subject: `New cleaning quote request · ${brand.name}`,
+                html: quoteMessage(`<p>${escapeHtml(booking.name || 'A customer')} requested a cleaning quote.</p>${quoteDetails}<p>Review the cleaning details in your ICSS Bookings dashboard and agree on pricing and scope with the customer before confirming the visit.</p>`)
+            });
+        }
+        return;
+    }
     const receiptAttachment = await getBookingReceiptAttachment(booking);
     const invoiceAttachment = await bookingInvoiceAttachment(booking, tenant);
     const pendingPayment = booking.status === 'pending_payment';
@@ -634,7 +656,7 @@ async function sendBookingCompletedEmail(booking, tenant, options) {
     const displayDate = formatDate(booking.booking_date);
     const displayTime = formatTime(String(booking.booking_time || '').slice(0, 5));
 
-    const invoiceAttachment = await bookingInvoiceAttachment(booking, tenant).catch(err => {
+    const invoiceAttachment = booking.pricing_note === QUOTE_PRICING_NOTE ? null : await bookingInvoiceAttachment(booking, tenant).catch(err => {
         console.warn('[Email] Completion invoice could not be attached:', err.message);
         return null;
     });

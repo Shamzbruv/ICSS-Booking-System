@@ -65,6 +65,13 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
         return res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' }).type('html').send(html);
     }
 
+    async function empressPreviewRedirect(req, res, next) {
+        const tenant = await findPublicTenant(customSites.EMPRESS_SLUG);
+        if (tenant?.custom_site_key !== customSites.EMPRESS_SITE) return next();
+        const booking = req.path.startsWith('/previews/empress/booking');
+        return res.redirect(308, `/${tenant.slug}${booking ? '/book' : ''}`);
+    }
+
     async function tenantPage(req, res) {
         return renderTenantPage(req, res, { slug: req.params[0], page: req.params[1] || 'home', rawPage: req.params[1] });
     }
@@ -232,7 +239,7 @@ function createTenantSiteHandlers(frontendDir, publicDir) {
         res.set('Cache-Control', 'public, max-age=300').type('application/xml').send(xml);
     }
 
-    return { homepage, tenantPage, renderTenantPage, hostSitemap, hostRobots, hostShell, shareCard, sitemap, drivingLessonsPreview, notFound };
+    return { homepage, empressPreviewRedirect, tenantPage, renderTenantPage, hostSitemap, hostRobots, hostShell, shareCard, sitemap, drivingLessonsPreview, notFound };
 }
 
 module.exports = { createTenantSiteHandlers };

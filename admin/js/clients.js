@@ -7,7 +7,7 @@
     const statusLabels = {
         confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show',
         pending_payment: 'Awaiting payment', pending_manual_confirmation: 'Payment review',
-        pending_after_hours_confirmation: 'After-hours request', rejected: 'Rejected', expired: 'Expired'
+        pending_quote_confirmation: 'Quote Requested', pending_after_hours_confirmation: 'After-hours request', rejected: 'Rejected', expired: 'Expired'
     };
     const visitLabel = visits => `${numbers.format(visits)} ${visits === 1 ? 'visit' : 'visits'}`;
     const dateTime = booking => `${formatDate(booking.booking_date)} · ${formatTime(booking.booking_time)}`;
